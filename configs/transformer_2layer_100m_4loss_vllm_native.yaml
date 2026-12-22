@@ -1,0 +1,14 @@
+extends: cats_ffn_4loss_vllm_native.yaml
+adapter:
+  type: transformer
+  num_layers: 2
+  bottleneck_dim: 2048
+  heads: 8
+  compute_dtype: bfloat16
+  max_trainable_params: 150000000
+training:
+  epochs: 20
+  lr_schedule_epochs: 20
+  rebase_lr_on_resume: true
+  gradient_accumulation_steps: 2
+  eval_at_start: true

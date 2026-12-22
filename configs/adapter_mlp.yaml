@@ -1,0 +1,59 @@
+model:
+  target_model_path: /data/share/Qwen3-8B
+  exit_layer: 15
+  freeze_target: true
+adapter:
+  type: mlp
+  bottleneck_dim: 1024
+  num_layers: 1
+  residual: true
+  heads: 8
+data:
+  train_path: /data/share/orca-math-word-problems-200k/data/train-00000-of-00001.parquet
+  eval_dataset: gsm8k
+  eval_split: test
+  eval_path: data/gsm8k-test.parquet
+  eval_samples: 100
+  max_seq_length: 1024
+  seed: 42
+  thinking: false
+speculative:
+  num_speculative_tokens: 15
+  temperature: 0.0
+  verification: strict
+  evaluation_precision: local
+  max_new_tokens: 64
+  eval_batch_size: 16
+  quick_samples: 12
+  train_samples: 12
+training:
+  mode: auto
+  dtype: float16
+  learning_rate: 0.0001
+  epochs: 1
+  max_steps: 500
+  max_train_samples: 12000
+  batch_size: auto
+  gradient_accumulation_steps: auto
+  warmup_ratio: 0.03
+  gradient_clip: 1.0
+  logging_steps: 10
+  train_rollout_eval_steps: 100
+  quick_eval_steps: 100
+  full_eval_steps: 500
+  save_steps: 100
+  benchmark_step: 100
+  logit_chunk: 128
+  offline_top_k: 64
+loss:
+  kd_weight: 1.0
+  ce_weight: 1.0
+  hidden_weight: 0.0
+  acceptance_weight: 0.0
+  temperature: 1.0
+  position_weight_strategy: uniform
+  position_decay_gamma: 5.0
+  anchors_per_sample: 4
+dashboard:
+  host: 0.0.0.0
+  port: 8865

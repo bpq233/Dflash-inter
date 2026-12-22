@@ -1,0 +1,13 @@
+extends: transformer_vllm_native.yaml
+adapter:
+  type: cats
+  bottleneck_dim: 4096
+  num_layers: 1
+  heads: 32
+training:
+  epochs: 10
+  rebase_lr_on_resume: true
+  eval_at_start: true
+  complete_step_zero_baseline: true
+  deferred_full_baseline: false
+  keep_recent_checkpoints: 2

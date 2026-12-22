@@ -1,0 +1,26 @@
+extends: adapter_mlp.yaml
+adapter:
+  type: transformer
+  num_layers: 2
+  bottleneck_dim: 2048
+  heads: 8
+  compute_dtype: bfloat16
+  max_trainable_params: 150000000
+speculative:
+  eval_batch_size: 16
+training:
+  mode: online
+  max_train_samples: null
+  max_steps: null
+  epochs: 10
+  batch_size: 8
+  length_bucket_size: 1024
+  gradient_accumulation_steps: 1
+  train_rollout_eval_steps: 1000
+  quick_eval_steps: 1000
+  full_eval_steps: 10000
+  save_steps: 250
+  keep_recent_checkpoints: 3
+  benchmark_step: null
+loss:
+  position_weight_strategy: exponential

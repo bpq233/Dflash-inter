@@ -1,0 +1,4 @@
+extends: adapter_mlp.yaml
+adapter:
+  type: attention
+  num_layers: 1

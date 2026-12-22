@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="526" viewBox="0 0 1040 526" role="img"><title>DFlash and front-15 feature repeated N times before one full-target deep verification</title>
+<defs><marker id="end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#4a6374"/></marker></defs>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<rect x="1" y="1" width="1038" height="523" rx="5" fill="#f8fafc" stroke="#cad8de" stroke-width="1.4"/>
+<text x="25" y="38" font-size="23" fill="#152f45" font-weight="700" text-anchor="start">每组输出：N 轮 DFlash 与前 15 层特征级联，再做一次 8B 组末校验</text>
+<rect x="38" y="53" width="964" height="87" rx="5" fill="#eaf6f3" stroke="#62a89a" stroke-width="1.4"/>
+<text x="520" y="88" font-size="23" fill="#007868" font-weight="700" text-anchor="middle">初始预填充（一次）</text>
+<text x="520" y="119" font-size="17" fill="#152f45" font-weight="400" text-anchor="middle">完整 36 层处理提示词；保留逐层全历史 KV、首个种子和五处浅层特征</text>
+<path d="M520 141 V158" stroke="#4a6374" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#end)"/>
+<rect x="23" y="161" width="994" height="229" rx="5" fill="#f2f8fb" stroke="#cad8de" stroke-width="1.4"/>
+<text x="41" y="190" font-size="20" fill="#23629e" font-weight="700" text-anchor="start">组内循环  r = 1 … N　（默认 N = 3）</text>
+<rect x="40" y="207" width="215" height="86" rx="6" fill="#eaf2f9" stroke="#23629e" stroke-width="1.4"/>
+<text x="147" y="239" font-size="18" fill="#23629e" font-weight="700" text-anchor="middle">DFlash 第 r 轮</text>
+<text x="147" y="264" font-size="15" fill="#152f45" font-weight="400" text-anchor="middle">读取前 15 层特征</text>
+<text x="147" y="284" font-size="14" fill="#152f45" font-weight="400" text-anchor="middle">并行提出 ≤15 个 Token</text>
+<path d="M258 250 H280" stroke="#4a6374" stroke-width="2.5" fill="none" stroke-linejoin="round" marker-end="url(#end)"/>
+<rect x="285" y="207" width="215" height="86" rx="6" fill="#eaf2f9" stroke="#23629e" stroke-width="1.4"/>
+<text x="392" y="239" font-size="18" fill="#23629e" font-weight="700" text-anchor="middle">Qwen3 前 15 层</text>
+<text x="392" y="264" font-size="15" fill="#152f45" font-weight="400" text-anchor="middle">真实计算原始 h₁₅</text>
+<text x="392" y="284" font-size="14" fill="#152f45" font-weight="400" text-anchor="middle">提取第 2/5/8/11/15 层</text>
+<path d="M503 250 H525" stroke="#4a6374" stroke-width="2.5" fill="none" stroke-linejoin="round" marker-end="url(#end)"/>
+<rect x="530" y="207" width="215" height="86" rx="6" fill="#fff4e8" stroke="#ac4a20" stroke-width="1.4"/>
+<text x="637" y="239" font-size="18" fill="#ac4a20" font-weight="700" text-anchor="middle">Adapter 筛选</text>
+<text x="637" y="264" font-size="15" fill="#152f45" font-weight="400" text-anchor="middle">读取原始 h₁₅</text>
+<text x="637" y="284" font-size="14" fill="#152f45" font-weight="400" text-anchor="middle">保留暂存前缀，提出衔接 Token</text>
+<path d="M748 250 H770" stroke="#4a6374" stroke-width="2.5" fill="none" stroke-linejoin="round" marker-end="url(#end)"/>
+<rect x="775" y="207" width="215" height="86" rx="6" fill="#fff4e8" stroke="#ac4a20" stroke-width="1.4"/>
+<text x="882" y="239" font-size="18" fill="#ac4a20" font-weight="700" text-anchor="middle">衔接并继续</text>
+<text x="882" y="264" font-size="15" fill="#152f45" font-weight="400" text-anchor="middle">刷新临时上下文</text>
+<text x="882" y="284" font-size="14" fill="#152f45" font-weight="400" text-anchor="middle">r &lt; N 时进入下轮 DFlash</text>
+<path d="M883 295 V319 H148 V294" stroke="#ac4a20" stroke-width="2.5" fill="none" stroke-linejoin="round" marker-end="url(#end)" stroke-dasharray="7 6"/>
+<text x="518" y="345" font-size="16" fill="#ac4a20" font-weight="600" text-anchor="middle">衔接 Token + 此前缀已计算的五处真实浅层特征，回到 DFlash；组内不跑后 21 层、不提交</text>
+<text x="517" y="375" font-size="16" fill="#4a6374" font-weight="400" text-anchor="middle">到达 N、EOS、预算终点或无法继续衔接时，退出循环</text>
+<path d="M518 391 V409" stroke="#4a6374" stroke-width="2.5" fill="none" stroke-linejoin="round" marker-end="url(#end)"/>
+<rect x="40" y="417" width="265" height="75" rx="6" fill="#eaf6f3" stroke="#007868" stroke-width="1.4"/>
+<text x="172" y="448" font-size="18" fill="#007868" font-weight="700" text-anchor="middle">聚合整组候选</text>
+<text x="172" y="475" font-size="15" fill="#152f45" font-weight="400" text-anchor="middle">仍是临时序列</text>
+<path d="M308 454 H377" stroke="#4a6374" stroke-width="2.5" fill="none" stroke-linejoin="round" marker-end="url(#end)"/>
+<rect x="385" y="417" width="265" height="75" rx="6" fill="#eaf2f9" stroke="#23629e" stroke-width="1.4"/>
+<text x="517" y="448" font-size="18" fill="#23629e" font-weight="700" text-anchor="middle">Qwen3 后 21 层</text>
+<text x="517" y="475" font-size="15" fill="#152f45" font-weight="400" text-anchor="middle">复用未经 Adapter 修改的 h₁₅</text>
+<path d="M653 454 H722" stroke="#4a6374" stroke-width="2.5" fill="none" stroke-linejoin="round" marker-end="url(#end)"/>
+<rect x="730" y="417" width="265" height="75" rx="6" fill="#eaf6f3" stroke="#007868" stroke-width="1.4"/>
+<text x="862" y="448" font-size="18" fill="#007868" font-weight="700" text-anchor="middle">严格校验与提交</text>
+<text x="862" y="475" font-size="15" fill="#152f45" font-weight="400" text-anchor="middle">回退首次拒绝后的候选</text>
+<text x="520" y="516" font-size="15" fill="#4a6374" font-weight="400" text-anchor="middle">每轮浅层特征用于 Adapter 当前筛选和下一轮 DFlash 上下文；后 21 层每组仅执行一次</text>
+</g></svg>

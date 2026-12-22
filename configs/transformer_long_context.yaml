@@ -1,0 +1,20 @@
+extends: transformer_self_generated.yaml
+adapter:
+  bottleneck_dim: 1024
+  max_trainable_params: 51000000
+data:
+  max_seq_length: 4096
+  generate_responses:
+    max_new_tokens: 2048
+    batch_size: 12
+    max_padded_tokens: 24576
+    lookahead_steps: 1
+speculative:
+  max_new_tokens: 2048
+  eval_batch_size: 2
+training:
+  batch_size: 2
+  gradient_accumulation_steps: 4
+loss:
+  hidden_weight: 1.0
+  acceptance_weight: 1.0

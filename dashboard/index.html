@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Qwen3-8B 自投机训练监控</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+<header>
+  <div><h1>Qwen3-8B 自投机训练监控</h1><p id="state" role="status">正在读取运行记录</p></div>
+  <label>实验 <select id="run"></select></label>
+</header>
+<main>
+  <section class="overview" aria-label="训练概览">
+    <article><h2>训练进度</h2><strong id="progress-value">—</strong><progress id="progress" max="1" value="0"></progress><p id="epoch"></p></article>
+    <article><h2>运行时间</h2><strong id="elapsed">—</strong><p id="eta"></p></article>
+    <article><h2>最优 GSM8K 接受长度</h2><strong id="best">—</strong><p id="checkpoint"></p></article>
+    <article><h2>Adapter</h2><strong id="adapter">—</strong><p id="params"></p></article>
+  </section>
+  <section class="charts">
+    <article class="wide"><h2>真实平均接受长度</h2><div id="accepted-legend" class="legend"></div><canvas id="accepted" aria-label="训练、快速验证、完整验证和基线接受长度"></canvas></article>
+    <article><h2>训练 Loss</h2><div id="loss-legend" class="legend"></div><canvas id="loss" aria-label="总蒸馏损失"></canvas></article>
+    <article><h2>Teacher-forced 接受长度</h2><div id="teacher-legend" class="legend"></div><canvas id="teacher" aria-label="教师强制下的平均接受长度"></canvas></article>
+    <article><h2>蒸馏子 Loss</h2><div id="sub-legend" class="legend"></div><canvas id="sub" aria-label="KL、CE、隐藏状态和连续接受代理损失"></canvas></article>
+    <article><h2>Top-1 和接受率</h2><div id="rates-legend" class="legend"></div><canvas id="rates" aria-label="Top-1 一致率、首 Token 和完整草稿块接受率"></canvas></article>
+    <article><h2>学习率</h2><div id="lr-legend" class="legend"></div><canvas id="lr" aria-label="学习率"></canvas></article>
+    <article><h2>接受长度分布</h2><label>评估记录 <select id="evaluation"></select></label><div id="hist-legend" class="legend"></div><canvas id="hist" aria-label="每个接受长度的轮数"></canvas></article>
+    <article><h2>草稿位置统计</h2><div id="position-legend" class="legend"></div><canvas id="position" aria-label="草稿位置的匹配率和连续前缀接受率"></canvas></article>
+    <article><h2>首次拒绝位置</h2><div id="reject-legend" class="legend"></div><canvas id="reject" aria-label="每个位置的首次拒绝次数"></canvas></article>
+  </section>
+  <section class="charts bottom">
+    <article>
+      <h2>设备和训练效率</h2>
+      <div class="throughput-metrics">
+        <div>
+          <h3>训练吞吐量</h3>
+          <strong id="train-throughput">—</strong>
+          <p id="train-throughput-detail"></p>
+        </div>
+        <div>
+          <h3>回答生成吞吐量</h3>
+          <strong id="generation-throughput">—</strong>
+          <p id="generation-throughput-detail"></p>
+          <progress id="generation-progress" max="1" value="0" aria-label="回答生成进度" hidden></progress>
+          <p id="generation-cached"></p>
+        </div>
+      </div>
+      <div id="hardware"></div><div id="speed"></div>
+    </article>
+    <article><h2>验证对比</h2><div class="table-wrap"><table><thead><tr><th>步骤</th><th>样本集</th><th>接受长度</th><th>KL</th><th>Draft 准确率</th><th id="target-accuracy-heading" hidden>Target 准确率</th><th>贪心一致率</th></tr></thead><tbody id="eval-table"></tbody></table></div></article>
+    <article><h2>最近训练和验证事件</h2><ul id="events"></ul></article>
+    <article><h2>训练配置</h2><pre id="config"></pre></article>
+  </section>
+</main>
+</body>
+</html>

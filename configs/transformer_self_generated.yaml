@@ -1,0 +1,7 @@
+extends: transformer_large.yaml
+data:
+  generate_responses:
+    max_new_tokens: 64
+    batch_size: 64
+    max_padded_tokens: 8192
+    lookahead_steps: 8

@@ -1,0 +1,9 @@
+extends: transformer_long_context.yaml
+adapter:
+  bottleneck_dim: 2048
+  max_trainable_params: 101000000
+data:
+  generate_responses:
+    cache_path: data/generated-answers/transformer-qwen3-long-10ep.sqlite3
+training:
+  eval_at_start: true

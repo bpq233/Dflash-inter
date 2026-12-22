@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="基于浅层计算复用的 Qwen3-8B 投机解码项目技术报告">
+<title>技术报告｜基于浅层计算复用的 Qwen3-8B 投机解码加速技术</title>
+<style>
+:root{color-scheme:light;--ink:#193248;--muted:#586b7c;--blue:#24639a;--teal:#00796a;--amber:#a34e18;--pale:#f3f7fa;--rule:#d6e0e8}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#edf2f6;color:var(--ink);font-family:"Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif;font-size:16px;line-height:1.85}
+.hero{background:linear-gradient(115deg,#123b54,#1d6581);color:#fff;padding:70px 24px 59px}
+.hero-inner{max-width:1180px;margin:auto}
+.eyebrow{color:#b9e4e0;font-weight:700;letter-spacing:.12em}
+h1{font-size:clamp(30px,4vw,48px);line-height:1.35;max-width:920px;margin:.4em 0 .3em}
+.subtitle{margin:0;color:#d9e9ef;font-size:17px}
+.meta{margin-top:27px;display:flex;flex-wrap:wrap;gap:10px}
+.meta span{border:1px solid #9ab8c8;border-radius:22px;padding:3px 14px;font-size:13px}
+.layout{display:grid;grid-template-columns:245px minmax(0,900px);gap:34px;max-width:1250px;margin:36px auto;padding:0 25px;align-items:start}
+.toc{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;background:white;border:1px solid var(--rule);border-radius:13px;padding:20px 19px;box-shadow:0 5px 20px #18354c0b;font-size:13px;line-height:1.55}
+.toc strong{display:block;font-size:15px;margin-bottom:8px}
+.toc ol{margin:0;padding-left:20px}.toc li{padding:3px 0}.toc li.h3{list-style:circle;margin-left:3px}
+.toc a{color:#314f69;text-decoration:none}.toc a:hover{color:var(--teal);text-decoration:underline}
+main{min-width:0;background:white;border:1px solid var(--rule);border-radius:15px;padding:clamp(24px,5vw,65px);box-shadow:0 6px 27px #18354c0b}
+h2{font-size:clamp(24px,2.8vw,32px);line-height:1.42;margin:2.05em 0 .7em;padding-bottom:.34em;border-bottom:2px solid #d9e7ea;color:#123c54}
+h2:first-child{margin-top:0}
+h3{font-size:20px;line-height:1.5;color:#1a6071;margin:1.7em 0 .52em}
+p{margin:.58em 0 .88em}strong{color:#123e55}ol,ul{padding-left:1.55em}li{padding-left:.15em;margin:.3em 0}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.65;margin:18px 0}
+th,td{text-align:left;vertical-align:middle;border-bottom:1px solid var(--rule);padding:9px 11px}
+thead th,table tr:first-child th{background:#1e4359;color:white;font-weight:650}
+tbody tr:nth-child(even) td,tbody tr:nth-child(even) th{background:#f5f8fa}
+blockquote{margin:22px 0;padding:13px 20px;background:#edf6f4;border-left:4px solid var(--teal);border-radius:0 7px 7px 0}
+.diagram{margin:28px 0 32px;padding:22px clamp(14px,3.5vw,29px) 17px;border:1px solid #d9e3eb;border-radius:12px;background:linear-gradient(180deg,#fbfdfe,#f7fafc);overflow:hidden}
+.diagram-title{text-align:center;font-size:17px;font-weight:750;margin-bottom:21px;color:#173c55}
+.flow-lane{margin:19px 0}.flow-lane h4{font-size:13px;letter-spacing:.04em;color:var(--muted);margin:0 0 8px}
+.flow-seq{display:flex;align-items:stretch;gap:6px}
+.flow-cell{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:center;text-align:center;min-height:95px;padding:11px 8px;border:1px solid #a7c8c4;border-radius:9px;background:#eaf6f3}
+.flow-cell b{color:#126353;font-size:14px}.flow-cell small{font-size:12px;color:#435c6b;line-height:1.5;margin-top:5px}
+.flow-cell.gold{background:#fff5e9;border-color:#e2bd96}.flow-cell.gold b{color:#8c4518}.flow-cell.blue{background:#eef5fc;border-color:#b6ccdf}.flow-cell.blue b{color:#225782}
+.flow-arrow{align-self:center;color:#648096;font-size:19px;font-weight:700}
+.cycle-band{text-align:center;margin:0 12px 17px;padding:9px 12px;border:1px dashed #ba874d;border-radius:7px;background:#fff8ef;color:#805022;font-size:13px}
+.diagram-note{font-size:13px;color:#4f6575;line-height:1.7;margin:13px 0 7px}
+figcaption{text-align:center;color:#415c70;font-size:13px;margin-top:13px}
+.diagram-legend{display:flex;justify-content:center;gap:13px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:0 0 13px}
+.diagram-legend .past,.diagram-legend .seed,.diagram-legend .mask{display:inline-block;width:15px;height:15px;border-radius:3px;margin-right:-7px}
+.diagram-legend .past{background:#dfedf9;border:1px solid #9abbd4}.diagram-legend .seed{background:#d7f0e3;border:1px solid #87bca1}.diagram-legend .mask{background:#fff0df;border:1px solid #dfb688}
+.table-scroll{overflow-x:auto}
+.anchor-table,.rollback-table{min-width:660px;font-size:13px;text-align:center}.anchor-table th,.anchor-table td,.rollback-table th,.rollback-table td{text-align:center;padding:9px 6px}
+.anchor-table tbody th,.rollback-table tbody th{white-space:nowrap;text-align:left;color:#304c60;background:#f1f5f8}
+.anchor-table td.past{background:#e6f1fa;color:#285d84}.anchor-table td.seed{background:#d9f0e5;color:#09644d;font-weight:700}.anchor-table td.mask{background:#fff1e2;color:#96551f}
+.rollback-table td{font-weight:650}.rollback-table td.accept{background:#dff2e8;color:#07684d}.rollback-table td.seed{background:#dbeafa;color:#1f5c8e}.rollback-table td.correction{background:#ffead8;color:#943e12}.rollback-table td.reject{background:#ffefe8;color:#983f1b}.rollback-table td.proposal{background:#edf3fa;color:#335a7d}.rollback-table td.muted{background:#eef1f3;color:#697784}
+.accept-table{min-width:650px;font-size:12px}.accept-table th,.accept-table td{padding:5px 8px}
+.accept-table tbody th{white-space:nowrap;color:#334d60;background:#f3f6f8}.accept-table tbody tr:nth-child(even) td{background:#f8fafc}
+.barline{height:8px;background:#e5ebef;border-radius:6px;overflow:hidden;margin:0 0 3px}.bar{height:100%;display:block;width:var(--value);border-radius:6px}
+.v0{background:#9aabb9}.v1{background:#4381b6}.v2{background:#168778}
+details{border:1px solid var(--rule);border-radius:8px;padding:8px 12px}summary{cursor:pointer;color:var(--blue)}
+footer{text-align:center;color:#64778a;font-size:12px;padding:20px 12px 30px}
+@media(max-width:900px){.layout{grid-template-columns:1fr;gap:16px;margin-top:16px}.toc{position:relative;top:auto;max-height:none}.toc ol{columns:2}.hero{padding:46px 22px}main{padding:26px 21px}}
+@media(max-width:650px){body{font-size:15px;line-height:1.8}.flow-seq{flex-direction:column;gap:5px}.flow-cell{min-height:72px}.flow-arrow{transform:rotate(90deg);height:21px}.flow-cell small{margin-top:2px}.toc ol{columns:1}table{font-size:12px}}
+@media print{body{background:white;font-size:10.5pt;color:#172c3d}.hero{background:white;color:#163247;border-bottom:2px solid #176c78;padding:20mm 0 10mm}.subtitle,.eyebrow{color:#35566e}.meta span{border-color:#7995a6}.layout{display:block;max-width:none;margin:0;padding:0}.toc{display:none}main{border:0;box-shadow:none;padding:12mm 0 0;max-width:none}h2{break-after:avoid;break-before:auto}h3{break-after:avoid}p,li{orphans:3;widows:3}.diagram,table,blockquote{break-inside:avoid}.table-scroll{overflow:visible}.diagram{overflow:visible}.flow-seq{gap:4px}.flow-cell{padding:5px;min-height:72px}.flow-cell b{font-size:10pt}.flow-cell small{font-size:8pt}.diagram{padding:12px;margin:18px 0}.diagram-note,figcaption{font-size:9pt}.accept-table{font-size:8pt}table{table-layout:fixed;width:100%;min-width:0;font-size:8pt;overflow-wrap:anywhere}th,td{padding:4px 3px}footer{padding:8mm 0 0}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="hero-inner"><div class="eyebrow">QWEN3-8B　/　项目技术报告</div><h1>基于浅层计算复用的 Qwen3-8B 投机解码加速技术</h1><p class="subtitle">基于浅层计算复用的投机解码加速技术　·　技术方案与实施效果</p><div class="meta"><span>项目基线　dflash-front15-qwen3-vllm</span><span>实测断点　Step 300,042</span><span>报告日期　2026 年 12 月</span></div></div></header>
+<div class="layout"><nav class="toc" aria-label="报告目录"><strong>报告目录</strong><ol><li class="h2"><a href="#part-1">一、总体思路</a></li><li class="h3"><a href="#section-1-1">（一）项目背景与研究目的</a></li><li class="h3"><a href="#section-1-2">（二）拟解决的关键问题</a></li><li class="h2"><a href="#part-2">二、技术方案</a></li><li class="h3"><a href="#section-2-3">（一）研究方法与总体技术路线</a></li><li class="h3"><a href="#section-2-4">（二）基于浅层特征的并行草稿生成</a></li><li class="h3"><a href="#section-2-5">（三）浅层计算复用与分层缓存管理</a></li><li class="h3"><a href="#section-2-6">（四）轻量筛选与多轮集中校验</a></li><li class="h2"><a href="#part-3">三、实施效果</a></li><li class="h3"><a href="#section-3-7">（一）项目实施及验证条件</a></li><li class="h3"><a href="#section-3-8">（二）并行草稿生成的实施效果</a></li><li class="h3"><a href="#section-3-9">（三）多轮轻量筛选的适用性分析</a></li><li class="h3"><a href="#section-3-10">（四）项目结论及后续改进方向</a></li></ol></nav><main><h2 id="part-1">一、总体思路</h2>
+<h3 id="section-1-1">（一）项目背景与研究目的</h3>
+<p>在数学问答中，大语言模型通常需要先列出已知条件，再逐步计算并给出答案。即使相邻算式和文字中有大量可以预见的内容，采用自回归解码的模型仍须逐个生成词元（Token）。以 Qwen3-8B 为例，模型每确定一个新词元，都需要经过 36 层网络才能预测下一个词元。回答越长，用户等待模型逐步生成的时间越长。</p>
+<p>投机解码利用草稿模型提前预测多个候选词元，再由目标模型一次并行校验。如果前几个候选与目标模型的预测连续一致，一次校验就能确定多个输出。但当草稿的计算耗时过长，或目标模型经常在靠前的位置拒绝候选时，提前预测所增加的开销就可能抵消并行校验的收益。</p>
+<p>本项目以 Qwen3-8B 为目标模型，研究如何在保留完整历史信息、由原模型作最终判定的条件下，缩短单个请求生成回答的时间。项目以端到端输出吞吐量衡量加速效果，结合候选接受长度、模型调用次数及答案正确率，分析各项技术对实际生成过程的影响。</p>
+<h3 id="section-1-2">（二）拟解决的关键问题</h3>
+<p>第一个问题是如何在多个小轮中快速提出连续候选。项目初期采用原模型前 15 层与轻量适配器（Adapter）逐个产生候选，虽然复用了原模型权重，但提出 15 个候选仍有 15 次前后依赖。改用并行草稿模型后，每轮可同时提出 15 个候选，却必须确保后续轮次的输入只依赖浅层已经计算得到的特征。</p>
+<p>第二个问题是如何在筛选和最终校验之间复用已有计算。轻量筛选会提前处理尚未确定的词元，一旦目标模型拒绝其中的某个词元，此后的状态便不再对应真实前缀。既要保留已经完成的有效计算，又要防止错误前缀影响后续生成。</p>
+<p>第三个问题是如何同步管理一组临时候选的缓存。前 15 层与 DFlash 要随着每个小轮向前计算，后 21 层则要等整组候选收齐后才执行。首次拒绝后，已经为后续候选写入的浅层状态、草稿上下文和适配器 KV 都必须按连续有效前缀回退。</p>
+<p>第四个问题是如何选择组内轮数 N。连续执行 N 轮可减少完整模型的调用次数，却也累积了 N 轮 DFlash、浅层计算、Adapter 和缓存同步开销。项目需要同时考察组内达到后续轮次的比例与端到端生成耗时，避免只按候选接受长度判断效率。</p>
+<h2 id="part-2">二、技术方案</h2>
+<h3 id="section-2-3">（一）研究方法与总体技术路线</h3>
+<p>项目的推理架构按一个校验组运行 N 个小轮。先由 Qwen3-8B 对提示词完整前向，建立各层历史 KV，产生当前待处理的种子词元，并提取前 15 层的五处特征。随后循环执行小轮 r=1…N。每轮依次由 DFlash 提出至多 15 个候选、Qwen3 前 15 层处理种子与候选、Adapter 读取真实浅层状态并筛选连续前缀。若 r&lt;N 且组内条件允许，Adapter 给出的衔接词元进入下一轮。下一轮 DFlash 依靠此前缀对应的前 15 层特征继续提出候选。这里的 N 轮都在组内进行，后 21 层暂不运行。</p>
+<p>达到 N 轮、遇到 EOS、输出预算用尽或无法继续衔接时，系统将各小轮暂存的候选组成一个连续序列。Qwen3-8B 不再重新计算已有的前 15 层结果，而把保留的原始第 15 层状态送入后 21 层，并执行原始最终归一化和 LM Head，对整组只做一次最终校验。第一个不一致处以后的临时候选全部撤回。组内 N 轮负责提出和浅层筛选，组末一次 8B 深层校验负责确认最终输出，两者是不同的循环层级。</p>
+<p><figure class="diagram"><div class="diagram-title">一组输出的 N 轮浅层级联与一次组末校验</div><div class="flow-lane"><h4>初始预填充（一次）</h4><div class="flow-seq"><div class="flow-cell teal"><b>Qwen3-8B 完整 36 层</b><small>题目提示词；建全层 KV</small></div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-cell teal"><b>首个种子 + 五处浅层特征</b><small>第 2、5、8、11、15 层</small></div></div></div><div class="flow-lane"><h4>组内循环（r = 1 … N；默认 N = 3）</h4><div class="flow-seq"><div class="flow-cell gold"><b>DFlash</b><small>使用前 15 层特征提案</small></div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-cell gold"><b>Qwen3 前 15 层</b><small>逐位置算 h₁₅ 和五处 tap</small></div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-cell gold"><b>Adapter</b><small>基于原始 h₁₅ 筛选</small></div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-cell gold"><b>临时前缀 / 衔接词元</b><small>r &lt; N 时继续下一轮</small></div></div></div><div class="cycle-band"><b>↶ 仅当 r &lt; N 且允许继续时</b> 使用上轮真实计算的五处前 15 层特征更新 DFlash 上下文，再从 DFlash 开始下一小轮。组内循环暂不运行后 21 层，也不提交候选。</div><div class="flow-lane"><h4>组内结束后（仅一次最终校验）</h4><div class="flow-seq"><div class="flow-cell blue"><b>暂存候选链</b><small>还未向用户提交</small></div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-cell blue"><b>Qwen3 后 21 层</b><small>复用原始 h₁₅</small></div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-cell blue"><b>严格提交或回退</b><small>校正 / 奖励词元成为下个种子</small></div></div></div><p class="diagram-note">每个小轮都是 DFlash → Qwen3 前 15 层 → Adapter。N 是每次完整校验前的小轮数。累积的候选在组末交给同一个 Qwen3-8B，首个不一致位置之后全部撤回。</p><figcaption>图1　N 轮 DFlash 与前 15 层特征复用技术路线</figcaption></figure>
+图1展示一组投机输出的完整顺序。组内每个小轮均依次执行一次 DFlash 提案、一次前 15 层计算和一次 Adapter 筛选。衔接词元和对应浅层特征支持下一小轮。组内草稿仅暂存，不对用户提交；后 21 层在 N 轮结束后统一校验一次。</p>
+<table>
+<thead>
+<tr>
+<th>流程阶段</th>
+<th>每阶段计算</th>
+<th>特征和缓存如何使用</th>
+<th>阶段输出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>初始预填充</td>
+<td>Qwen3-8B 完整 36 层处理题目提示</td>
+<td>建立全部层的全历史 KV，提取第 2、5、8、11、15 层状态</td>
+<td>首个待处理词元和五处历史特征</td>
+</tr>
+<tr>
+<td>小轮 r（1≤r≤N）</td>
+<td>DFlash 一次并行提案，Qwen3 前 15 层一次前向，Adapter 一次筛选</td>
+<td>DFlash 读取前 15 层特征构成的历史上下文。浅层输出的原始状态同时用于 Adapter 和后续深层复用</td>
+<td>至多 15 个候选的连续通过前缀</td>
+</tr>
+<tr>
+<td>组内衔接（r&lt;N）</td>
+<td>将 Adapter 首选校正词元或块末奖励词元作为下一轮种子</td>
+<td>DFlash 上下文按临时前缀的浅层特征推进；Adapter KV 按临时有效位置更新</td>
+<td>下一小轮继续提案，尚未提交最终 Token</td>
+</tr>
+<tr>
+<td>组末目标校验</td>
+<td>后 21 层处理一整组暂存位置，并执行原始 Final Norm 和 LM Head</td>
+<td>复用本组已算的原始第 15 层状态；各层 KV 仅对照最终连续前缀提交</td>
+<td>首次拒绝处校正，其后的候选回退</td>
+</tr>
+</tbody>
+</table>
+<p>N 表示组内 DFlash–浅层–Adapter 的小轮数，不是 8B 后 21 层的次数。当前评测入口允许 N=1…5，默认 N=3。EOS、预算耗尽或没有可继续的衔接词元时，可以早于 N 轮结束。</p>
+<h3 id="section-2-4">（二）基于浅层特征的并行草稿生成</h3>
+<p>原版 DFlash 需要读取目标模型第 2、10、18、26、34 层的输出。在组内 N 轮架构中，前一小轮的候选只经过前 15 层，后三处特征尚不可用。若每个小轮之间先执行后 21 层，便不再是组内轻量级校验。若用浅层输出替代后段特征，又会使草稿模型的实际输入偏离训练条件。</p>
+<p>为此，项目将 DFlash 的特征提取位置调整到前 15 层内的第 2、5、8、11、15 层。每个前 15 层的小轮前向都采集这五处状态，并供 DFlash 形成下一小轮的上下文。每个历史位置的五个 4,096 维向量拼接为 20,480 维，经线性映射和归一化得到 4,096 维上下文表示。DFlash 本身为 5 层网络，复用目标模型的词嵌入和词表映射。在小轮 r 中，以临时前缀的最后一个待处理词元为种子，加上 15 个掩码位置，通过一次前向并行提出至多 15 个候选。</p>
+<p>这里“使用前 15 层特征”有两层含义。DFlash 根据第 2、5、8、11、15 层真实输出构造历史 KV，而不是从独立的浅层模型取得近似特征。每一轮 Qwen3 前 15 层同时计算实际输入候选的位置状态，供 Adapter 评分，并给下一轮 DFlash 更新上下文。候选在最终 8B 校验前仍属暂存状态。</p>
+<p>特征提取位置改变后，项目采用 Qwen3-8B 自身生成的回答重新训练 DFlash。每条样本只执行一次冻结的浅层网络，从回答中抽取 64 个起始位置作为训练锚点。同一条样本的各锚点共享历史特征，各块只能读取本锚点之前的真实内容及本块的种子和掩码，避免模型提前看到待预测的答案。</p>
+<p><figure class="diagram"><div class="diagram-title">两个锚点可读取的历史和块内位置</div><div class="diagram-legend"><span class="past"></span>已产生的历史特征<span class="seed"></span>已知种子<span class="mask"></span>待预测位置</div><div class="table-scroll"><table class="anchor-table" aria-label="两个训练锚点的可见范围"><tr><th scope="col">训练块</th><th scope="col">x<sub>0</sub></th><th scope="col">x<sub>1</sub></th><th scope="col">x<sub>2</sub></th><th scope="col">x<sub>3</sub></th><th scope="col">x<sub>4</sub></th><th scope="col">x<sub>5</sub></th><th scope="col">x<sub>6</sub></th><th scope="col">x<sub>7</sub></th></tr><tr><th scope="row">锚点 a = 3</th><td class="past" title="可见的历史特征">可见</td><td class="past" title="可见的历史特征">可见</td><td class="past" title="可见的历史特征">可见</td><td class="seed" title="本块种子">种子</td><td class="mask" title="本块待预测位置">Mask</td><td class="mask" title="本块待预测位置">Mask</td><td class="mask" title="本块待预测位置">Mask</td><td class="mask" title="本块待预测位置">Mask</td></tr><tr><th scope="row">锚点 a = 6</th><td class="past" title="可见的历史特征">可见</td><td class="past" title="可见的历史特征">可见</td><td class="past" title="可见的历史特征">可见</td><td class="past" title="可见的历史特征">可见</td><td class="past" title="可见的历史特征">可见</td><td class="past" title="可见的历史特征">可见</td><td class="seed" title="本块种子">种子</td><td class="mask" title="本块待预测位置">Mask</td></tr></table></div><p class="diagram-note">两个训练块相互独立。每个块只能访问本锚点之前的历史特征，以及自身种子和 Mask 位置。块内的 Mask 位置使用双向注意力。</p><figcaption>图2　相同回答中两个训练锚点的上下文范围</figcaption></figure>
+如图2所示，较晚的锚点可以使用较早位置的真实内容，较早的锚点无法反向读取后续答案。考虑到实际校验在首次不一致处停止，项目对 15 个位置的交叉熵损失按距离作指数衰减。第一个位置的权重约为最后一个位置的 7.4 倍，使模型优先提高连续前缀的预测质量。</p>
+<h3 id="section-2-5">（三）浅层计算复用与分层缓存管理</h3>
+<p>同一份 Qwen3-8B 权重承担浅层前向和最终深层校验。预填充使用完整 36 层，建立提示词的逐层缓存并得到首个种子。组内每个小轮，前 15 层对种子及本轮真实的 DFlash 候选计算原始隐藏状态。Adapter 在浅层输出上筛选候选，DFlash 从五处状态更新临时上下文后进入下一轮。组内最终校验时，第 16 层直接接收已暂存输入所对应的原始第 15 层状态，执行后 21 层、最终归一化和词表投影。Adapter 修改过的状态只用于它自己的筛选，不能替代原始状态送入深层网络。</p>
+<p>目标模型各层完整保留已确认前缀的键和值，即 KV 缓存。每层只读取本层历史位置在同一层产生的缓存，不压缩或裁剪上下文。组内迭代时，前 15 层暂时领先于尚未执行的后 21 层。DFlash 根据临时候选及其五处浅层特征继续提案，Adapter 维护自己的因果 KV。只有这一组收齐后，后 21 层才对整段暂存输入执行一次前向。随后根据连续接受长度修剪目标缓存，保留通过位置的 DFlash 五层特征，并回退 Adapter KV。临时拒绝位置上的物理数据无需立即清零，但不得计入下一轮逻辑长度或注意力。</p>
+<figure class="diagram"><div class="diagram-title">在候选 C 处发生首次拒绝</div><div class="table-scroll"><table class="rollback-table" aria-label="目标模型拒绝候选后的逻辑位置和缓存"><tr><th scope="col">处理阶段</th><th scope="col">L</th><th scope="col">L+1</th><th scope="col">L+2</th><th scope="col">L+3</th><th scope="col">L+4</th></tr><tr><th scope="row">浅层输入</th><td class="seed">P（种子）</td><td class="accept">A</td><td class="accept">B</td><td class="reject">C</td><td class="reject">D</td><tr><th scope="row">8B 下一 Token</th><td class="muted">已输出</td><td class="accept">A</td><td class="accept">B</td><td class="correction">X</td><td class="muted">忽略</td><tr><th scope="row">提交的 KV</th><td class="accept">保留 P</td><td class="accept">保留 A</td><td class="accept">保留 B</td><td class="muted">回退</td><td class="muted">回退</td><tr><th scope="row">下一轮种子</th><td class="muted">已缓存</td><td class="muted">已缓存</td><td class="muted">已缓存</td><td class="seed">X</td><td class="proposal">新候选</td></table></div><p class="diagram-note">B 的输出预测出 X，因此提交 A、B、X。KV 中保留 P、A、B。X 还没有经过网络，下轮以 X 为种子，从 L+3 位置覆盖原先为 C 写入的状态。</p><figcaption>图3　首次拒绝后的词元提交与缓存回退</figcaption></figure>
+<p>以图3为例，P 是上一轮已经输出、尚未写入缓存的词元。草稿模型提出 A、B、C、D，目标模型根据 P 预测 A，根据 A 预测 B，却根据 B 预测出 X。此时向用户新增输出 A、B、X，缓存只新增 P、A、B。由于 X 尚未进入网络，下一轮须从 X 开始，覆盖原先为 C 写入的位置。</p>
+<p>当所有候选都通过时，最后一个候选的输出还可给出一个奖励词元。若已接受结束符或达到输出上限，则不再追加。DFlash 的上下文缓存与适配器的独立缓存也按相同的有效前缀更新，使下一轮只能访问已确认的内容。</p>
+<h3 id="section-2-6">（四）轻量筛选与多轮集中校验</h3>
+<p>为了判断能否进一步降低后 21 层的调用频率，项目在第 15 层后接入一个约 1.01 亿参数的两层适配器。每层包含因果注意力和前馈网络。适配器利用当前词元及其之前的历史信息估计下一个词元的概率分布，以此决定哪些草稿可以暂时保留。</p>
+<p>轻量筛选采用相对概率作为判据。将候选词元的概率除以该位置最高词元的概率，所得比值达到 0.7 时暂时保留该候选。Adapter 还会给出首次不达标位置的首选词元作为衔接词元。若当前轮为第 r 轮且 r&lt;N，DFlash 以衔接词元开始下一轮，并用本轮实际计算得到的五处前 15 层特征刷新临时上下文。如果整块通过，衔接词元则取自块末 Adapter 输出。如果遇到 EOS、输出预算耗尽或无法建立后续衔接，组内循环提前结束。</p>
+<p>各轮通过筛选的候选和衔接词元按生成顺序组成一个临时序列。达到设定轮数或终止条件后，目标模型从组首开始统一复核，只有与其逐位首选连续一致的候选才能提交。即使后几轮通过了轻量筛选，也可能因为前面一个词元被拒绝而整体失效。</p>
+<p>这一设计把轻量筛选的阈值、组内轮数 N 和最终输出规则分开。轻量阈值控制每轮暂存多少候选，N 控制每次完整校验前最多运行几轮。当前评测入口允许 N 在 1 至 5 之间设置，默认值为 3。达到 N 轮后，目标模型依据原始完整模型的逐位 Top-1 从整组首位开始连续校验。后续轮次的暂存候选不会因前面一次 8B 校正而跳过中间位置。改变轻量阈值只改变候选内容与长度；若再放宽目标模型判定阈值，则可能提交并非目标模型首选的词元。因此，性能对比以最终严格校验作为输出规则。</p>
+<h2 id="part-3">三、实施效果</h2>
+<h3 id="section-3-7">（一）项目实施及验证条件</h3>
+<p>项目在两张 RTX 3090 显卡上完成草稿模型训练，采用 200,025 条有效数学问答样本，共训练 6 轮。推理系统基于 vLLM 的分层执行接口实现，采用分页缓存管理历史状态，利用 CUDA Graph 减少重复调度开销。</p>
+<p>为考察单个请求的生成效率，项目从 GSM8K 数学问答测试集中固定抽取 100 道题，每次处理一道题，每题最多生成 2,048 个词元。两张显卡分别处理不同题目。吞吐量按所有输出词元总数除以各题生成耗时之和计算，包含提示词预填充时间，不计模型加载和预热时间。</p>
+<h3 id="section-3-8">（二）并行草稿生成的实施效果</h3>
+<p>项目保存的两类结果须分开阅读。最终 Step 300,042 权重的 GSM8K 长测设置为单轮直接严格校验。它测量 DFlash 提案、前 15 层状态计算和单次后 21 层校验，不执行 Adapter 筛选，也不代表 N&gt;1 的组内级联吞吐量。另一组较早的 Step 76,400 权重用于对照 N=2 与 N=3 的完整轻量筛选路径。表1中的平均接受长度指一次 8B 最终校验前，连续通过的 DFlash 草稿数；平均提交长度还包括目标模型的校正或奖励词元。</p>
+<p>表1　不同草稿模型在固定100道数学题上的直接校验结果</p>
+<table>
+<thead>
+<tr>
+<th>草稿模型</th>
+<th style="text-align: right;">校验次数</th>
+<th style="text-align: right;">平均接受长度</th>
+<th style="text-align: right;">平均提交长度</th>
+<th style="text-align: right;">吞吐量（词元/秒）</th>
+<th style="text-align: right;">答对题数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>默认版</td>
+<td style="text-align: right;">4,150</td>
+<td style="text-align: right;">5.31</td>
+<td style="text-align: right;">6.29</td>
+<td style="text-align: right;">231.30</td>
+<td style="text-align: right;">96</td>
+</tr>
+<tr>
+<td>浅层特征版</td>
+<td style="text-align: right;">3,881</td>
+<td style="text-align: right;">5.72</td>
+<td style="text-align: right;">6.72</td>
+<td style="text-align: right;">246.61</td>
+<td style="text-align: right;">96</td>
+</tr>
+</tbody>
+</table>
+<p>采用浅层特征版后，100 道题共减少 269 次目标模型校验，平均每轮多接受约 0.41 个候选，单请求吞吐量提高约 6.62%。两种方案均答对 96 道题。该结果反映了项目方案相对于默认 DFlash 的变化，尚不能据此计算其相对于原始 Qwen3-8B 逐词生成的加速比。</p>
+<figure class="diagram"><div class="diagram-title">接受至少 j 个候选的校验轮次比例</div><p class="diagram-note">不同断点和默认模型采用各自总轮数作分母。默认模型提前遇到 EOS 的轮次也计入分母。</p><div class="table-scroll"><table class="accept-table" aria-label="三个模型在各候选位置的累计接受比例"><tr><th scope="col">连续通过位置</th><th scope="col">早期浅层 DFlash</th><th scope="col">默认 DFlash</th><th scope="col">浅层特征版</th></tr><tr><th scope="row">第 1 个</th><td><div class="barline"><span class="bar v0" style="--value:81.7%"></span></div><b>81.7%</b></td><td><div class="barline"><span class="bar v1" style="--value:88.4%"></span></div><b>88.4%</b></td><td><div class="barline"><span class="bar v2" style="--value:83.3%"></span></div><b>83.3%</b></td></tr><tr><th scope="row">第 2 个</th><td><div class="barline"><span class="bar v0" style="--value:66.7%"></span></div><b>66.7%</b></td><td><div class="barline"><span class="bar v1" style="--value:74.2%"></span></div><b>74.2%</b></td><td><div class="barline"><span class="bar v2" style="--value:70.3%"></span></div><b>70.3%</b></td></tr><tr><th scope="row">第 3 个</th><td><div class="barline"><span class="bar v0" style="--value:56.4%"></span></div><b>56.4%</b></td><td><div class="barline"><span class="bar v1" style="--value:62.3%"></span></div><b>62.3%</b></td><td><div class="barline"><span class="bar v2" style="--value:60.4%"></span></div><b>60.4%</b></td></tr><tr><th scope="row">第 4 个</th><td><div class="barline"><span class="bar v0" style="--value:47.2%"></span></div><b>47.2%</b></td><td><div class="barline"><span class="bar v1" style="--value:52.1%"></span></div><b>52.1%</b></td><td><div class="barline"><span class="bar v2" style="--value:52.4%"></span></div><b>52.4%</b></td></tr><tr><th scope="row">第 5 个</th><td><div class="barline"><span class="bar v0" style="--value:40.1%"></span></div><b>40.1%</b></td><td><div class="barline"><span class="bar v1" style="--value:43.8%"></span></div><b>43.8%</b></td><td><div class="barline"><span class="bar v2" style="--value:45.8%"></span></div><b>45.8%</b></td></tr><tr><th scope="row">第 6 个</th><td><div class="barline"><span class="bar v0" style="--value:34.4%"></span></div><b>34.4%</b></td><td><div class="barline"><span class="bar v1" style="--value:37.6%"></span></div><b>37.6%</b></td><td><div class="barline"><span class="bar v2" style="--value:40.8%"></span></div><b>40.8%</b></td></tr><tr><th scope="row">第 7 个</th><td><div class="barline"><span class="bar v0" style="--value:29.8%"></span></div><b>29.8%</b></td><td><div class="barline"><span class="bar v1" style="--value:32.0%"></span></div><b>32.0%</b></td><td><div class="barline"><span class="bar v2" style="--value:36.2%"></span></div><b>36.2%</b></td></tr><tr><th scope="row">第 8 个</th><td><div class="barline"><span class="bar v0" style="--value:25.9%"></span></div><b>25.9%</b></td><td><div class="barline"><span class="bar v1" style="--value:28.0%"></span></div><b>28.0%</b></td><td><div class="barline"><span class="bar v2" style="--value:32.5%"></span></div><b>32.5%</b></td></tr><tr><th scope="row">第 9 个</th><td><div class="barline"><span class="bar v0" style="--value:22.4%"></span></div><b>22.4%</b></td><td><div class="barline"><span class="bar v1" style="--value:24.1%"></span></div><b>24.1%</b></td><td><div class="barline"><span class="bar v2" style="--value:29.3%"></span></div><b>29.3%</b></td></tr><tr><th scope="row">第 10 个</th><td><div class="barline"><span class="bar v0" style="--value:19.3%"></span></div><b>19.3%</b></td><td><div class="barline"><span class="bar v1" style="--value:20.7%"></span></div><b>20.7%</b></td><td><div class="barline"><span class="bar v2" style="--value:26.2%"></span></div><b>26.2%</b></td></tr><tr><th scope="row">第 11 个</th><td><div class="barline"><span class="bar v0" style="--value:16.5%"></span></div><b>16.5%</b></td><td><div class="barline"><span class="bar v1" style="--value:18.0%"></span></div><b>18.0%</b></td><td><div class="barline"><span class="bar v2" style="--value:23.5%"></span></div><b>23.5%</b></td></tr><tr><th scope="row">第 12 个</th><td><div class="barline"><span class="bar v0" style="--value:14.6%"></span></div><b>14.6%</b></td><td><div class="barline"><span class="bar v1" style="--value:15.5%"></span></div><b>15.5%</b></td><td><div class="barline"><span class="bar v2" style="--value:21.4%"></span></div><b>21.4%</b></td></tr><tr><th scope="row">第 13 个</th><td><div class="barline"><span class="bar v0" style="--value:12.7%"></span></div><b>12.7%</b></td><td><div class="barline"><span class="bar v1" style="--value:13.2%"></span></div><b>13.2%</b></td><td><div class="barline"><span class="bar v2" style="--value:18.6%"></span></div><b>18.6%</b></td></tr><tr><th scope="row">第 14 个</th><td><div class="barline"><span class="bar v0" style="--value:10.8%"></span></div><b>10.8%</b></td><td><div class="barline"><span class="bar v1" style="--value:11.2%"></span></div><b>11.2%</b></td><td><div class="barline"><span class="bar v2" style="--value:16.7%"></span></div><b>16.7%</b></td></tr><tr><th scope="row">第 15 个</th><td><div class="barline"><span class="bar v0" style="--value:9.0%"></span></div><b>9.0%</b></td><td><div class="barline"><span class="bar v1" style="--value:9.4%"></span></div><b>9.4%</b></td><td><div class="barline"><span class="bar v2" style="--value:14.6%"></span></div><b>14.6%</b></td></tr></table></div><p class="diagram-note">候选位置越靠后，表示一次校验中连续通过的候选越多。最终模型在首位低于默认版，第 4 位开始略高，完整通过 15 个位置的轮次占比从 9.4% 提高到 14.6%。</p><figcaption>图4　不同候选位置的连续接受比例</figcaption></figure>
+<p>从图4可以看出，浅层特征版首个候选的通过率为 83.3%，低于默认版的 88.4%。但从第 4 个位置开始，仍能保持整段匹配的轮次比例逐渐超过默认版。一次接受全部 15 个词元的轮次占比从 9.4% 提高到 14.6%。较长的连续匹配弥补了首位预测上的差距，最终提高了每轮平均接受长度。</p>
+<h3 id="section-3-9">（三）多轮轻量筛选的适用性分析</h3>
+<p>为考察 N 对生成效率的影响，项目在训练至第 76,400 步的同一版草稿模型上，比较每组直接校验、N=2 和 N=3。三种路径采用相同的 100 道题、相同 Adapter 和 0.7 的筛选阈值。组内每次小轮都单独调用一次 DFlash、前 15 层和 Adapter；每组结束时只调用一次后 21 层和最终头。深层校验严格执行目标模型 Top-1 判定。此历史对照与表1的最终训练权重分开评价。</p>
+<p>表2　早期模型在不同校验频率下的性能对照</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">组内轮数 N</th>
+<th style="text-align: right;">每组 DFlash / Adapter 调用</th>
+<th style="text-align: right;">后 21 层调用</th>
+<th style="text-align: right;">平均接受词元</th>
+<th style="text-align: right;">吞吐量（词元/秒）</th>
+<th style="text-align: right;">答对题数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1，直接基线</td>
+<td style="text-align: right;">4,439 / 0</td>
+<td style="text-align: right;">4,439</td>
+<td style="text-align: right;">4.87</td>
+<td style="text-align: right;">216.54</td>
+<td style="text-align: right;">96</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">6,282 / 6,282</td>
+<td style="text-align: right;">3,165</td>
+<td style="text-align: right;">7.21</td>
+<td style="text-align: right;">177.60</td>
+<td style="text-align: right;">96</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">7,983 / 7,983</td>
+<td style="text-align: right;">2,697</td>
+<td style="text-align: right;">8.65</td>
+<td style="text-align: right;">154.21</td>
+<td style="text-align: right;">96</td>
+</tr>
+</tbody>
+</table>
+<p>N=3 相对直接基线减少了约 39.2% 的后 21 层调用，并把平均接受长度从 4.87 提高到 8.65。但每组 DFlash 和 Adapter 各调用 7,983 次，两项调用及浅层计算、同步的合计耗时约 47.59 毫秒，后续深层校验及上下文更新约需 13.88 毫秒。约 52.4% 的组能够到达第二轮，约 27.7% 能够到达第三轮。许多组在较早位置就被最终 8B 校正，未能充分利用后续轮次的候选。尽管每组接受更多 Token，端到端吞吐量仍从 216.54 降至 154.21 Token/s，下降约 28.8%。这是 N 轮设计的主要工程权衡，选择 N 时应以完整回答的实测吞吐量为准。</p>
+<h3 id="section-3-10">（四）项目结论及后续改进方向</h3>
+<p>本项目完成了按 N 轮组织的 DFlash–前 15 层–Adapter 组内级联，以及组末一次后 21 层严格校验和缓存回退实现。现有记录表明，组内增加轮数可以降低深层调用次数并提高单组候选接受量，但早期权重上的 N=2 和 N=3 端到端吞吐量低于 N=1 直接基线。Step 300,042 的最终权重目前只有 N=1 长测结果，尚无其 N=2 或 N=3 的可比长测。因此，当前资料足以说明 N 轮架构和早期模型的权衡，尚不能宣称最终权重上的 N=3 更快。</p>
+<p>本次评价使用固定的数学问答子集，最终模型最长实际输出为 560 个词元，对更长文本和其他任务的适用性仍需验证。答案数值相同也不能证明生成序列逐词一致。后续应在相同权重和输入条件下补充原始贪心解码对照，逐题核查生成序列，并根据前几轮的实际通过情况决定是否提前结束筛选。</p></main></div>
+<footer>Qwen3-8B 共享浅层自投机解码项目　·　技术报告　·　Step 300,042</footer>
+</body></html>

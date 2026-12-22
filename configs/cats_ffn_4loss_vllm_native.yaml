@@ -1,0 +1,6 @@
+extends: cats_ffn_vllm_native.yaml
+training:
+  epochs: 20
+loss:
+  hidden_weight: 1.0
+  acceptance_weight: 1.0

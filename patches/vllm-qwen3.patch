@@ -1,0 +1,520 @@
+diff --git a/vllm/model_executor/models/qwen3.py b/vllm/model_executor/models/qwen3.py
+index 79434bf..1bca3a8 100644
+--- a/vllm/model_executor/models/qwen3.py
++++ b/vllm/model_executor/models/qwen3.py
+@@ -150,11 +150,11 @@ class Qwen3Attention(nn.Module):
+         self.q_norm = RMSNorm(self.head_dim, eps=rms_norm_eps)
+         self.k_norm = RMSNorm(self.head_dim, eps=rms_norm_eps)
+ 
+-    def forward(
++    def project_qkv(
+         self,
+         positions: torch.Tensor,
+         hidden_states: torch.Tensor,
+-    ) -> torch.Tensor:
++    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+         qkv, _ = self.qkv_proj(hidden_states)
+         q, k, v = qkv.split([self.q_size, self.kv_size, self.kv_size], dim=-1)
+         # Add qk-norm
+@@ -165,6 +165,14 @@ class Qwen3Attention(nn.Module):
+         k_by_head = self.k_norm(k_by_head)
+         k = k_by_head.view(k.shape)
+         q, k = self.rotary_emb(positions, q, k)
++        return q, k, v
++
++    def forward(
++        self,
++        positions: torch.Tensor,
++        hidden_states: torch.Tensor,
++    ) -> torch.Tensor:
++        q, k, v = self.project_qkv(positions, hidden_states)
+         attn_output = self.attn(q, k, v)
+         output, _ = self.o_proj(attn_output)
+         return output
+diff --git a/vllm/model_executor/models/qwen3_split.py b/vllm/model_executor/models/qwen3_split.py
+new file mode 100644
+index 0000000..9cba7ea
+--- /dev/null
++++ b/vllm/model_executor/models/qwen3_split.py
+@@ -0,0 +1,240 @@
++# SPDX-License-Identifier: Apache-2.0
++"""Split execution for Qwen3 self-speculation and frozen-Target distillation."""
++
++import tempfile
++
++import torch
++from torch.nn import functional as F
++from transformers import GenerationConfig
++
++from vllm._custom_ops import reshape_and_cache_flash
++from vllm.config import set_current_vllm_config
++from vllm.distributed import ensure_model_parallel_initialized, init_distributed_environment
++from vllm.engine.arg_utils import EngineArgs
++from vllm.model_executor.model_loader import get_model
++from vllm.vllm_flash_attn import flash_attn_varlen_func
++
++
++class Qwen3PagedKV:
++    """One full-history cache per original Qwen3 layer, indexed by request."""
++
++    block_size = 16
++
++    def __init__(self, qwen, batch_size, max_length, num_layers=None, *, dtype=None):
++        model = qwen.target
++        self.max_length = max_length
++        pages = (max_length + self.block_size - 1) // self.block_size
++        self.block_table = torch.arange(batch_size * pages, device=model.device,
++                                        dtype=torch.int32).view(batch_size, pages)
++        self.row_offset = self.block_table[:, :1].long() * self.block_size
++        shape = (batch_size * pages, self.block_size, model.config.num_key_value_heads,
++                 model.config.head_dim)
++        self.layers = torch.zeros((num_layers or len(qwen.body.layers), 2, *shape),
++                                  device=model.device, dtype=dtype or model.dtype)
++        self.scale = torch.ones((), device=model.device, dtype=torch.float32)
++
++    def attention(
++        self, layer, q, k, v, slots, lengths, query_starts, query_length, *, causal=True
++    ):
++        keys, values = self.layers[layer].unbind(0)
++        reshape_and_cache_flash(k, v, keys, values, slots, "auto", self.scale, self.scale)
++        return flash_attn_varlen_func(q, keys, values, query_length, query_starts,
++                                      self.max_length, seqused_k=lengths,
++                                      block_table=self.block_table, causal=causal, fa_version=2)
++
++
++class Qwen3Split:
++    decode_backend = "vllm_shared_paged_cuda_graph"
++
++    def __init__(self, model, exit_layer, draft_layer_ids=None, *, target_prefix_kv=False):
++        self.target = model.eval().requires_grad_(False)
++        self.body = model.model
++        self.exit_layer = exit_layer
++        if not 0 < exit_layer < len(self.body.layers):
++            raise ValueError("The Qwen3 exit must be between Transformer layers")
++        self.draft_layer_ids = tuple(range(exit_layer) if draft_layer_ids is None else draft_layer_ids)
++        if (len(self.draft_layer_ids) != exit_layer
++                or any(type(i) is not int or not 0 <= i < len(self.body.layers) for i in self.draft_layer_ids)
++                or tuple(sorted(set(self.draft_layer_ids))) != self.draft_layer_ids):
++            raise ValueError("Expected one strictly increasing layer index per draft block")
++        self.is_prefix = self.draft_layer_ids == tuple(range(exit_layer))
++        if not self.is_prefix:
++            self.decode_backend = "vllm_skip_paged_cuda_graph"
++        self.target_prefix_kv = target_prefix_kv
++        if target_prefix_kv:
++            if self.is_prefix:
++                raise ValueError("Target prefix mode expects non-contiguous draft layers")
++            self.decode_backend = "vllm_skip_target_prefix_cuda_graph"
++
++    @classmethod
++    def load(cls, config, device):
++        model_path = config["model"]["target_model_path"]
++        engine = EngineArgs(model=model_path, dtype=config["training"]["dtype"],
++                            max_model_len=config["data"]["max_seq_length"],
++                            attention_backend="FLASH_ATTN", enforce_eager=True,
++                            skip_tokenizer_init=True, disable_custom_all_reduce=True)
++        vllm_config = engine.create_engine_config()
++        with set_current_vllm_config(vllm_config), tempfile.TemporaryDirectory() as rendezvous:
++            init_distributed_environment(world_size=1, rank=0, local_rank=device.index,
++                                         backend="gloo",
++                                         distributed_init_method=f"file://{rendezvous}/rank")
++            ensure_model_parallel_initialized(1, 1)
++            model = get_model(vllm_config=vllm_config)
++        model.device = device
++        model.dtype = vllm_config.model_config.dtype
++        model.generation_config = GenerationConfig.from_pretrained(model_path, local_files_only=True)
++        return cls(model, config["model"]["exit_layer"], config["model"].get("draft_layer_ids"),
++                   target_prefix_kv=config["model"].get("target_prefix_kv", False))
++
++    def run_layers(self, hidden, positions, start, end, attend, *, aux=None, draft=False):
++        cfg = self.target.vllm_config
++        with set_current_vllm_config(cfg), cfg.kernel_config.ir_op_priority.set_priority():
++            return self._run_layers(hidden, positions, start, end, attend, aux=aux, draft=draft)
++
++    def _run_layers(self, hidden, positions, start, end, attend, *, aux=None, draft=False):
++        residual = None
++        for slot in range(start, end):
++            # Draft KV slots are dense even when the original layer IDs are not.
++            index = self.draft_layer_ids[slot] if draft else slot
++            layer = self.body.layers[index]
++            if residual is None:
++                # Fused residual normalization may write in-place. Keep the split input intact.
++                residual = hidden.clone() if start else hidden
++                hidden = layer.input_layernorm(hidden)
++            else:
++                hidden, residual = layer.input_layernorm(hidden, residual)
++            attention = layer.self_attn
++            q, k, v = attention.project_qkv(positions, hidden)
++            q, k, v = (tensor.reshape(tensor.shape[0], -1, attention.head_dim) for tensor in (q, k, v))
++            hidden = attention.o_proj(attend(slot, q, k, v).flatten(1))[0]
++            hidden, residual = layer.post_attention_layernorm(hidden, residual)
++            hidden = layer.mlp(hidden)
++            if aux is not None and index in aux:
++                # Save the layer output before fused RMSNorm mutates the residual.
++                aux[index] = hidden + residual
++        return hidden + residual
++
++    @torch.no_grad()
++    def teacher(self, ids, mask, positions, *, normalized=False):
++        indices = mask.flatten().nonzero().flatten()
++        valid_ids = ids.flatten().index_select(0, indices)
++        valid_pos = positions.flatten().index_select(0, indices)
++        starts = F.pad(mask.sum(1, dtype=torch.int32).cumsum(0, dtype=torch.int32), (1, 0))
++        width = ids.shape[1]
++
++        def attend(_layer, q, k, v):
++            return flash_attn_varlen_func(q, k, v, width, starts, width, cu_seqlens_k=starts,
++                                          causal=True, fa_version=2)
++
++        embeddings = self.target.embed_input_ids(valid_ids)
++        # Fused residual updates can mutate the input. Preserve the original
++        # embeddings for the independent 36-layer teacher in skip mode.
++        raw = self.run_layers(embeddings if self.is_prefix else embeddings.clone(),
++                              valid_pos, 0, self.exit_layer, attend, draft=True)
++        final = self.run_layers(raw if self.is_prefix else embeddings, valid_pos,
++                                self.exit_layer if self.is_prefix else 0, len(self.body.layers), attend)
++        with self.target.vllm_config.kernel_config.ir_op_priority.set_priority():
++            states = (raw, final, self.body.norm(final)) if normalized else (raw, final)
++        return tuple(state.new_zeros((ids.numel(), state.shape[-1])).index_copy_(0, indices, state)
++                     .view(*ids.shape, state.shape[-1]) for state in states)
++
++    @torch.no_grad()
++    def teacher_windows(self, ids, mask, positions, indices, valid):
++        """One teacher pass per batch, followed by disjoint causal draft windows.
++
++        indices are flattened offsets in the right-padded batch. A query at j
++        predicts j+1. Its own K/V and all subsequent window K/V come from Draft.
++        """
++        if not self.target_prefix_kv:
++            raise ValueError("Window training requires Target prefix KV")
++        width = ids.size(1)
++        live = mask.flatten().nonzero().flatten()
++        starts = F.pad(mask.sum(1).cumsum(0, dtype=torch.int32), (1, 0))
++        history = {}
++
++        def full_attention(layer, q, k, v):
++            if layer in self.draft_layer_ids:
++                history[layer] = (k.contiguous(), v.contiguous())
++            return flash_attn_varlen_func(q, k, v, width, starts, width, cu_seqlens_k=starts,
++                                          causal=True, fa_version=2)
++
++        teacher = self.run_layers(self.target.embed_input_ids(ids.flatten()[live]),
++                                  positions.flatten()[live], 0, len(self.body.layers), full_attention)
++        full = teacher.new_zeros((ids.numel(), teacher.size(-1))).index_copy_(0, live, teacher)
++        lengths = valid.sum(1)
++        rows, cuts = indices[:, 0] // width, indices[:, 0] % width
++        q_start = F.pad(lengths.cumsum(0, dtype=torch.int32), (1, 0))
++        kv_start = F.pad((cuts + lengths).cumsum(0, dtype=torch.int32), (1, 0))
++        col = torch.arange(width, device=ids.device)[None]
++        # FlashAttention aligns the last query to the last key. Pack each
++        # prefix strictly before its cut, then append just its own draft K/V.
++        source = torch.where(col < cuts[:, None], starts[rows, None] + col,
++                             live.numel() + q_start[:-1, None] + col - cuts[:, None])
++        gather = source[col < (cuts + lengths)[:, None]]
++        active = indices[valid]
++
++        def window_attention(slot, q, k, v):
++            old_k, old_v = history.pop(self.draft_layer_ids[slot])
++            keys = torch.cat((old_k, k)).index_select(0, gather)
++            values = torch.cat((old_v, v)).index_select(0, gather)
++            return flash_attn_varlen_func(q, keys, values, indices.size(1), q_start,
++                                          width, cu_seqlens_k=kv_start, causal=True, fa_version=2)
++
++        draft = self.run_layers(self.target.embed_input_ids(ids.flatten()[active]),
++                                positions.flatten()[active], 0, self.exit_layer, window_attention,
++                                draft=True)
++        raw = draft.new_zeros((*indices.shape, draft.size(-1)))
++        raw[valid] = draft
++        final = full[indices]
++        with self.target.vllm_config.kernel_config.ir_op_priority.set_priority():
++            norm = self.body.norm(final.flatten(0, 1)).view_as(final)
++        return raw, final, norm, full.view(*ids.shape, -1)
++
++    def paged(self, data, positions, cache, start, end, *, aux=None, draft=False):
++        batch, query_length = positions.shape
++        query_starts = torch.arange(0, (batch + 1) * query_length, query_length,
++                                    device=positions.device, dtype=torch.int32)
++        lengths = (positions[:, -1] + 1).to(torch.int32)
++        slots = (positions + cache.row_offset).flatten()
++
++        def attend(layer, q, k, v):
++            if draft and self.target_prefix_kv and cache.layers.size(0) == len(self.body.layers):
++                layer = self.draft_layer_ids[layer]
++            return cache.attention(layer, q, k, v, slots, lengths, query_starts, query_length)
++
++        hidden = self.target.embed_input_ids(data.flatten()) if start == 0 else data.flatten(0, 1)
++        # CUDA RoPE reads positions from contiguous memory. A single column of
++        # speculative positions can remain strided after flattening.
++        flat_positions = positions.flatten().contiguous()
++        result = self.run_layers(hidden, flat_positions, start, end, attend, aux=aux, draft=draft)
++        return result.view(batch, query_length, -1)
++
++    def project_normalized(self, hidden):
++        # Frozen head also participates in the Adapter backward pass.
++        return F.linear(hidden, self.target.lm_head.weight[:self.target.config.vocab_size])
++
++    def project(self, hidden):
++        if torch.is_grad_enabled() and hidden.requires_grad:
++            x = hidden.float()
++            x = (x * torch.rsqrt(x.square().mean(-1, keepdim=True) + self.target.config.rms_norm_eps))
++            hidden = x.to(hidden.dtype) * self.body.norm.weight
++        else:
++            shape = hidden.shape
++            with self.target.vllm_config.kernel_config.ir_op_priority.set_priority():
++                hidden = self.body.norm(hidden.reshape(-1, shape[-1])).view(shape)
++        return self.project_normalized(hidden)
++
++    def stats(self, adapter, context_length):
++        frozen = sum(p.numel() for p in self.target.parameters())
++        unused = sum(p.numel() for i, layer in enumerate(self.body.layers)
++                     if i not in self.draft_layer_ids for p in layer.parameters())
++        stats = adapter.compute_stats(frozen, frozen - unused, context_length, self.target.config.hidden_size)
++        return dict(stats, draft_layer_ids=list(self.draft_layer_ids),
++                    shared_prefix=self.is_prefix or self.target_prefix_kv,
++                    target_prefix_kv=self.target_prefix_kv)
++
++    def decode_runner(self, adapter, max_prompt, spec, shared, measure_kl, *, draft_only=False):
++        from .qwen3_split_decode import Qwen3GraphDecode
++
++        return Qwen3GraphDecode(self, adapter, max_prompt, spec, shared and self.is_prefix,
++                                measure_kl, draft_only=draft_only)
+diff --git a/vllm/model_executor/models/qwen3_split_decode.py b/vllm/model_executor/models/qwen3_split_decode.py
+new file mode 100644
+index 0000000..14e9081
+--- /dev/null
++++ b/vllm/model_executor/models/qwen3_split_decode.py
+@@ -0,0 +1,235 @@
++# SPDX-License-Identifier: Apache-2.0
++
++import torch
++from transformers.cache_utils import DynamicCache
++
++from vllm.compilation.cuda_graph import CUDAGraphWrapper
++from vllm.config import CUDAGraphMode
++from vllm.forward_context import BatchDescriptor, set_forward_context
++
++from .qwen3_split import Qwen3PagedKV
++
++
++class AdapterKV:
++    def __init__(self, width):
++        self.width = width
++        self.layers = {}
++        self.positions = None
++
++    def layer(self, index, keys, values):
++        if index not in self.layers:
++            self.layers[index] = tuple(t.new_zeros((*t.shape[:-2], self.width, t.shape[-1]))
++                                       for t in (keys, values))
++        return self.layers[index]
++
++    def prefill(self, prefix):
++        for index, layer in enumerate(prefix.layers):
++            k, v = self.layer(index, layer.keys, layer.values)
++            k[..., :layer.keys.shape[-2], :].copy_(layer.keys)
++            v[..., :layer.values.shape[-2], :].copy_(layer.values)
++
++    def update(self, keys, values, index):
++        k, v = self.layer(index, keys, values)
++        slots = self.positions[:, None, :, None].expand_as(keys)
++        k.scatter_(2, slots, keys)
++        v.scatter_(2, slots, values)
++        return k, v
++
++    def nbytes(self):
++        return sum(t.nbytes for pair in self.layers.values() for t in pair)
++
++
++class DecodeBatch:
++    def __init__(self, qwen, adapter, batch, capacity, block, shared, measure_kl, *, draft_only):
++        self.qwen = qwen
++        self.adapter = adapter
++        self.project_draft = qwen.project_normalized if adapter is not None and adapter.kind == "cats" else qwen.project
++        self.block = block
++        self.shared = shared
++        self.measure_kl = measure_kl
++        self.target = None if draft_only else Qwen3PagedKV(qwen, batch, capacity)
++        self.target_prefix = qwen.target_prefix_kv and not draft_only
++        self.shallow = self.target if self.target_prefix or (self.target is not None and shared) else Qwen3PagedKV(
++            qwen, batch, capacity, qwen.exit_layer)
++        self.adapter_kv = AdapterKV(capacity) if adapter is not None and adapter.kind != "mlp" else None
++        device = qwen.target.device
++        self.eos = torch.tensor(qwen.target.generation_config.eos_token_id, device=device).reshape(-1)
++        self.key_positions = torch.arange(capacity, device=device)
++        self.offsets = torch.arange(block + 1, device=device)
++        self.committed = torch.empty((batch, 1), dtype=torch.long, device=device)
++        self.pending = torch.empty((batch, 1), dtype=torch.long, device=device)
++        self.remaining = torch.empty((batch,), dtype=torch.long, device=device)
++        self.batch_descriptor = BatchDescriptor(batch, num_reqs=batch, uniform=True)
++        cfg = qwen.target.vllm_config
++        self.draft_graph = CUDAGraphWrapper(self.draft, cfg, CUDAGraphMode.FULL)
++        self.verify_graph = None if draft_only else CUDAGraphWrapper(self.verify, cfg, CUDAGraphMode.FULL)
++        # The verifier reads a draft graph output, so both pools must remain live.
++        self.draft_graph.graph_pool = torch.cuda.graph_pool_handle()
++        if self.verify_graph is not None:
++            self.verify_graph.graph_pool = torch.cuda.graph_pool_handle()
++        self.graph_outputs = {}
++        self.capture_stream = torch.cuda.Stream(device=device)
++        self.ready = False
++
++    def prefill(self, prompts):
++        device = self.qwen.target.device
++        lengths = [len(row) - 1 for row in prompts]
++        self.committed.copy_(torch.tensor(lengths, device=device)[:, None])
++        width = max(lengths)
++        if width == 0:
++            return
++        pad = self.qwen.target.generation_config.pad_token_id
++        ids = torch.tensor([p[:-1] + [pad] * (width - n) for p, n in zip(prompts, lengths, strict=True)],
++                           device=device)
++        positions = self.key_positions[:width].expand_as(ids)
++        if self.target_prefix:
++            raw = self.qwen.paged(ids, positions, self.target, 0, len(self.qwen.body.layers))
++        else:
++            raw = self.qwen.paged(ids, positions, self.shallow, 0, self.qwen.exit_layer, draft=True)
++        if self.adapter_kv is not None:
++            prefix = DynamicCache()
++            self.adapter(raw.float(), positions < self.committed, prefix, position_ids=positions)
++            self.adapter_kv.prefill(prefix)
++        if self.target is None or self.target_prefix:
++            return
++        if not self.qwen.is_prefix:
++            self.qwen.paged(ids, positions, self.target, 0, len(self.qwen.body.layers))
++            return
++        if not self.shared:
++            raw = self.qwen.paged(ids, positions, self.target, 0, self.qwen.exit_layer)
++        self.qwen.paged(raw, positions, self.target, self.qwen.exit_layer, len(self.qwen.body.layers))
++
++    def draft(self):
++        source = self.pending
++        active = self.remaining > 0
++        slots = self.committed + self.offsets
++        states, tokens, masks, distributions = [], [], [], []
++        for index in range(self.block + (self.target is not None and not self.target_prefix)):
++            positions = slots[:, index:index + 1]
++            raw = self.qwen.paged(source, positions, self.shallow, 0, self.qwen.exit_layer, draft=True)
++            if self.shared and self.target is not None:
++                states.append(raw)
++            projected = raw
++            if self.adapter is not None and (index < self.block or self.adapter_kv is not None):
++                valid = None
++                if self.adapter_kv is not None:
++                    self.adapter_kv.positions = positions
++                    valid = self.key_positions <= positions
++                projected = self.adapter(raw.float(), valid, self.adapter_kv, position_ids=positions).to(raw.dtype)
++            if index < self.block:
++                logits = self.project_draft(projected)[:, -1, :]
++                source = logits.argmax(-1, keepdim=True)
++                tokens.append(source)
++                present = active & (self.remaining > self.offsets[index])
++                masks.append(present)
++                active = present & ~(source == self.eos).any(1)
++                if self.measure_kl:
++                    distributions.append(logits)
++        proposals = torch.cat(tokens, dim=1)
++        eligible = torch.stack(masks, dim=1)
++        if self.target is None:
++            return proposals, eligible
++        verify_inputs = torch.cat(states, dim=1) if self.shared else torch.cat((self.pending, proposals), dim=1)
++        return proposals, eligible, verify_inputs, slots, *distributions
++
++    def verify(self, inputs, positions):
++        if not self.qwen.is_prefix:
++            hidden = self.qwen.paged(inputs, positions, self.target, 0, len(self.qwen.body.layers))
++            if self.target_prefix and self.adapter_kv is not None:
++                # Verification replaces all tentative slots, including Adapter
++                # history. Only advance() makes the accepted prefix visible.
++                self.adapter_kv.positions = positions
++                mask = self.key_positions[None, None, None, :] <= positions[:, None, :, None]
++                self.adapter(hidden.float(), mask, self.adapter_kv, position_ids=positions)
++        else:
++            if not self.shared:
++                inputs = self.qwen.paged(inputs, positions, self.target, 0, self.qwen.exit_layer)
++            hidden = self.qwen.paged(inputs, positions, self.target, self.qwen.exit_layer,
++                                     len(self.qwen.body.layers))
++        logits = self.qwen.project(hidden)
++        return logits, logits.argmax(-1)
++
++    def replay(self, graph, *args):
++        with set_forward_context(None, self.qwen.target.vllm_config, num_tokens=self.batch_descriptor.num_tokens,
++                                 cudagraph_runtime_mode=CUDAGraphMode.FULL,
++                                 batch_descriptor=self.batch_descriptor):
++            if not graph.concrete_cudagraph_entries:
++                current = torch.cuda.current_stream(self.qwen.target.device)
++                self.capture_stream.wait_stream(current)
++                with torch.cuda.stream(self.capture_stream):
++                    self.graph_outputs[graph] = graph(*args)
++                current.wait_stream(self.capture_stream)
++            return graph(*args)
++
++    def start_round(self, pending, remaining):
++        self.pending.copy_(pending)
++        self.remaining.copy_(remaining)
++        if not self.ready:
++            output = self.draft()
++            if self.verify_graph is not None:
++                self.verify(output[2], output[3])
++            self.ready = True
++
++    def advance(self, additions):
++        self.committed.add_(additions[:, None])
++
++    def nbytes(self):
++        return (self.shallow.layers.nbytes
++                + (self.target.layers.nbytes if self.target is not None and self.shallow is not self.target else 0)
++                + (self.adapter_kv.nbytes() if self.adapter_kv is not None else 0))
++
++
++class Qwen3GraphDecode:
++    def __init__(self, qwen, adapter, max_prompt, spec, shared, measure_kl, *, draft_only=False):
++        self.qwen = qwen
++        self.adapter = adapter
++        self.block = spec["num_speculative_tokens"]
++        self.maximum = spec["max_new_tokens"]
++        # A finished row can commit its terminal proposal with no next pending token.
++        # Subsequent graph replays still write all slots for its padded queries.
++        self.capacity = max_prompt + self.maximum + self.block + 1
++        self.shared = shared
++        self.measure_kl = measure_kl
++        self.draft_only = draft_only
++        self.batches = {}
++
++    def prefill(self, prompts):
++        size = len(prompts)
++        if size not in self.batches:
++            self.batches[size] = DecodeBatch(self.qwen, self.adapter, size, self.capacity,
++                                             self.block, self.shared, self.measure_kl, draft_only=self.draft_only)
++        batch = self.batches[size]
++        batch.prefill(prompts)
++        return batch
++
++    @torch.inference_mode()
++    def generate_draft(self, prompts):
++        if not self.draft_only:
++            raise ValueError("Draft generation requires a Draft-only runner")
++        batch = self.prefill(prompts)
++        device = self.qwen.target.device
++        pad = self.qwen.target.generation_config.pad_token_id
++        end = self.qwen.target.generation_config.eos_token_id
++        eos = set(end if isinstance(end, list) else [end])
++        pending = [prompt[-1] for prompt in prompts]
++        remaining = [self.maximum] * len(prompts)
++        outputs = [[] for _ in prompts]
++        while any(remaining):
++            batch.start_round(torch.tensor(pending, device=device)[:, None], torch.tensor(remaining, device=device))
++            proposals, eligible = batch.replay(batch.draft_graph)
++            rows = torch.cat((eligible.sum(1, keepdim=True), proposals), dim=1).tolist()
++            additions = []
++            for i, (count, *tokens) in enumerate(rows):
++                additions.append(count)
++                pending[i] = tokens[count - 1] if count else pad
++                outputs[i].extend(tokens[:count])
++                remaining[i] = 0 if pending[i] in eos else remaining[i] - count
++            # The last output token becomes the next input and has no KV entry yet.
++            batch.advance(torch.tensor(additions, device=device))
++        return outputs
++
++    def __del__(self):
++        for batch in self.batches.values():
++            batch.graph_outputs.clear()
++            batch.draft_graph = None
++            batch.verify_graph = None

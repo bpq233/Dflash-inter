@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="337" viewBox="0 0 1040 337" role="img"><title>训练时各锚点只访问严格早于锚点的历史和本块输入</title>
+<defs><marker id="end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#4a6374"/></marker></defs>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<rect x="1" y="1" width="1038" height="335" rx="5" fill="#f8fafc" stroke="#cad8de" stroke-width="1.4"/>
+<text x="26" y="41" font-size="24" fill="#152f45" font-weight="700" text-anchor="start">两个锚点共用一条回答的历史特征</text>
+<text x="1010" y="41" font-size="19" fill="#4a6374" font-weight="400" text-anchor="end">示意图把每块 16 个位置缩为 4 个</text>
+<rect x="166" y="97" width="56" height="55" rx="5" fill="#e8eef3" stroke="#4a6374" stroke-width="1.4"/>
+<text x="194" y="133" font-size="21" fill="#4a6374" font-weight="600" text-anchor="middle">x0</text>
+<rect x="228" y="97" width="56" height="55" rx="5" fill="#e8eef3" stroke="#4a6374" stroke-width="1.4"/>
+<text x="256" y="133" font-size="21" fill="#4a6374" font-weight="600" text-anchor="middle">x1</text>
+<rect x="290" y="97" width="56" height="55" rx="5" fill="#e8eef3" stroke="#4a6374" stroke-width="1.4"/>
+<text x="318" y="133" font-size="21" fill="#4a6374" font-weight="600" text-anchor="middle">x2</text>
+<rect x="352" y="97" width="56" height="55" rx="5" fill="#e8eef3" stroke="#4a6374" stroke-width="1.4"/>
+<text x="380" y="133" font-size="21" fill="#4a6374" font-weight="600" text-anchor="middle">x3</text>
+<rect x="414" y="97" width="56" height="55" rx="5" fill="#e8eef3" stroke="#4a6374" stroke-width="1.4"/>
+<text x="442" y="133" font-size="21" fill="#4a6374" font-weight="600" text-anchor="middle">x4</text>
+<rect x="476" y="97" width="56" height="55" rx="5" fill="#e8eef3" stroke="#4a6374" stroke-width="1.4"/>
+<text x="504" y="133" font-size="21" fill="#4a6374" font-weight="600" text-anchor="middle">x5</text>
+<rect x="538" y="97" width="56" height="55" rx="5" fill="#e8eef3" stroke="#4a6374" stroke-width="1.4"/>
+<text x="566" y="133" font-size="21" fill="#4a6374" font-weight="600" text-anchor="middle">x6</text>
+<rect x="600" y="97" width="56" height="55" rx="5" fill="#e8eef3" stroke="#4a6374" stroke-width="1.4"/>
+<text x="628" y="133" font-size="21" fill="#4a6374" font-weight="600" text-anchor="middle">x7</text>
+<text x="26" y="132" font-size="21" fill="#152f45" font-weight="600" text-anchor="start">真实序列</text>
+<text x="26" y="204" font-size="21" fill="#152f45" font-weight="600" text-anchor="start">锚点 a = 3</text>
+<text x="26" y="276" font-size="21" fill="#152f45" font-weight="600" text-anchor="start">锚点 a = 6</text>
+<text x="410" y="82" font-size="20" fill="#4a6374" font-weight="500" text-anchor="middle">历史上下文</text>
+<text x="843" y="82" font-size="20" fill="#4a6374" font-weight="500" text-anchor="middle">块内双向注意力</text>
+<rect x="166" y="169" width="56" height="55" rx="5" fill="#def0ff" stroke="#23629e" stroke-width="1.4"/>
+<text x="194" y="205" font-size="21" fill="#23629e" font-weight="600" text-anchor="middle">✓</text>
+<rect x="228" y="169" width="56" height="55" rx="5" fill="#def0ff" stroke="#23629e" stroke-width="1.4"/>
+<text x="256" y="205" font-size="21" fill="#23629e" font-weight="600" text-anchor="middle">✓</text>
+<rect x="290" y="169" width="56" height="55" rx="5" fill="#def0ff" stroke="#23629e" stroke-width="1.4"/>
+<text x="318" y="205" font-size="21" fill="#23629e" font-weight="600" text-anchor="middle">✓</text>
+<rect x="352" y="169" width="56" height="55" rx="5" fill="#eef2f6" stroke="#828e9b" stroke-width="1.4"/>
+<text x="380" y="205" font-size="21" fill="#828e9b" font-weight="600" text-anchor="middle">×</text>
+<rect x="414" y="169" width="56" height="55" rx="5" fill="#eef2f6" stroke="#828e9b" stroke-width="1.4"/>
+<text x="442" y="205" font-size="21" fill="#828e9b" font-weight="600" text-anchor="middle">×</text>
+<rect x="476" y="169" width="56" height="55" rx="5" fill="#eef2f6" stroke="#828e9b" stroke-width="1.4"/>
+<text x="504" y="205" font-size="21" fill="#828e9b" font-weight="600" text-anchor="middle">×</text>
+<rect x="538" y="169" width="56" height="55" rx="5" fill="#eef2f6" stroke="#828e9b" stroke-width="1.4"/>
+<text x="566" y="205" font-size="21" fill="#828e9b" font-weight="600" text-anchor="middle">×</text>
+<rect x="600" y="169" width="56" height="55" rx="5" fill="#eef2f6" stroke="#828e9b" stroke-width="1.4"/>
+<text x="628" y="205" font-size="21" fill="#828e9b" font-weight="600" text-anchor="middle">×</text>
+<rect x="704" y="169" width="64" height="55" rx="5" fill="#beeadb" stroke="#007868" stroke-width="1.4"/>
+<text x="736" y="205" font-size="21" fill="#007868" font-weight="600" text-anchor="middle">x3</text>
+<rect x="776" y="169" width="64" height="55" rx="5" fill="#e1f4ec" stroke="#007868" stroke-width="1.4"/>
+<text x="808" y="205" font-size="21" fill="#007868" font-weight="600" text-anchor="middle">M</text>
+<rect x="848" y="169" width="64" height="55" rx="5" fill="#e1f4ec" stroke="#007868" stroke-width="1.4"/>
+<text x="880" y="205" font-size="21" fill="#007868" font-weight="600" text-anchor="middle">M</text>
+<rect x="920" y="169" width="64" height="55" rx="5" fill="#e1f4ec" stroke="#007868" stroke-width="1.4"/>
+<text x="952" y="205" font-size="21" fill="#007868" font-weight="600" text-anchor="middle">M</text>
+<path d="M658 197 H694" stroke="#4a6374" stroke-width="2.2" fill="none" stroke-linejoin="round" marker-end="url(#end)"/>
+<rect x="166" y="241" width="56" height="55" rx="5" fill="#def0ff" stroke="#23629e" stroke-width="1.4"/>
+<text x="194" y="277" font-size="21" fill="#23629e" font-weight="600" text-anchor="middle">✓</text>
+<rect x="228" y="241" width="56" height="55" rx="5" fill="#def0ff" stroke="#23629e" stroke-width="1.4"/>
+<text x="256" y="277" font-size="21" fill="#23629e" font-weight="600" text-anchor="middle">✓</text>
+<rect x="290" y="241" width="56" height="55" rx="5" fill="#def0ff" stroke="#23629e" stroke-width="1.4"/>
+<text x="318" y="277" font-size="21" fill="#23629e" font-weight="600" text-anchor="middle">✓</text>
+<rect x="352" y="241" width="56" height="55" rx="5" fill="#def0ff" stroke="#23629e" stroke-width="1.4"/>
+<text x="380" y="277" font-size="21" fill="#23629e" font-weight="600" text-anchor="middle">✓</text>
+<rect x="414" y="241" width="56" height="55" rx="5" fill="#def0ff" stroke="#23629e" stroke-width="1.4"/>
+<text x="442" y="277" font-size="21" fill="#23629e" font-weight="600" text-anchor="middle">✓</text>
+<rect x="476" y="241" width="56" height="55" rx="5" fill="#def0ff" stroke="#23629e" stroke-width="1.4"/>
+<text x="504" y="277" font-size="21" fill="#23629e" font-weight="600" text-anchor="middle">✓</text>
+<rect x="538" y="241" width="56" height="55" rx="5" fill="#eef2f6" stroke="#828e9b" stroke-width="1.4"/>
+<text x="566" y="277" font-size="21" fill="#828e9b" font-weight="600" text-anchor="middle">×</text>
+<rect x="600" y="241" width="56" height="55" rx="5" fill="#eef2f6" stroke="#828e9b" stroke-width="1.4"/>
+<text x="628" y="277" font-size="21" fill="#828e9b" font-weight="600" text-anchor="middle">×</text>
+<rect x="704" y="241" width="64" height="55" rx="5" fill="#beeadb" stroke="#007868" stroke-width="1.4"/>
+<text x="736" y="277" font-size="21" fill="#007868" font-weight="600" text-anchor="middle">x6</text>
+<rect x="776" y="241" width="64" height="55" rx="5" fill="#e1f4ec" stroke="#007868" stroke-width="1.4"/>
+<text x="808" y="277" font-size="21" fill="#007868" font-weight="600" text-anchor="middle">M</text>
+<rect x="848" y="241" width="64" height="55" rx="5" fill="#e1f4ec" stroke="#007868" stroke-width="1.4"/>
+<text x="880" y="277" font-size="21" fill="#007868" font-weight="600" text-anchor="middle">M</text>
+<rect x="920" y="241" width="64" height="55" rx="5" fill="#e1f4ec" stroke="#007868" stroke-width="1.4"/>
+<text x="952" y="277" font-size="21" fill="#007868" font-weight="600" text-anchor="middle">M</text>
+<path d="M658 269 H694" stroke="#4a6374" stroke-width="2.2" fill="none" stroke-linejoin="round" marker-end="url(#end)"/>
+<text x="846" y="131" font-size="21" fill="#007868" font-weight="600" text-anchor="middle">种子 + Mask</text>
+</g></svg>

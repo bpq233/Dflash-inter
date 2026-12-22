@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="426" viewBox="0 0 1040 426" role="img"><title>第三个候选被拒后的 KV 和下一轮输入</title>
+<defs><marker id="end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#4a6374"/></marker></defs>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<rect x="1" y="1" width="1038" height="424" rx="5" fill="#f8fafc" stroke="#cad8de" stroke-width="1.4"/>
+<text x="26" y="39" font-size="24" fill="#152f45" font-weight="700" text-anchor="start">示例   第三个候选被拒绝，下一轮从 X 开始</text>
+<text x="307" y="88" font-size="20" fill="#4a6374" font-weight="600" text-anchor="middle">L</text>
+<text x="467" y="88" font-size="20" fill="#4a6374" font-weight="600" text-anchor="middle">L + 1</text>
+<text x="627" y="88" font-size="20" fill="#4a6374" font-weight="600" text-anchor="middle">L + 2</text>
+<text x="787" y="88" font-size="20" fill="#4a6374" font-weight="600" text-anchor="middle">L + 3</text>
+<text x="947" y="88" font-size="20" fill="#4a6374" font-weight="600" text-anchor="middle">L + 4</text>
+<text x="26" y="137" font-size="21" fill="#152f45" font-weight="600" text-anchor="start">本轮输入</text>
+<rect x="235" y="103" width="145" height="52" rx="5" fill="#e4f0fa" stroke="#23629e" stroke-width="1.4"/>
+<text x="307" y="137" font-size="22" fill="#23629e" font-weight="650" text-anchor="middle">P（种子）</text>
+<rect x="395" y="103" width="145" height="52" rx="5" fill="#dcf3ea" stroke="#007868" stroke-width="1.4"/>
+<text x="467" y="137" font-size="22" fill="#007868" font-weight="650" text-anchor="middle">A</text>
+<rect x="555" y="103" width="145" height="52" rx="5" fill="#dcf3ea" stroke="#007868" stroke-width="1.4"/>
+<text x="627" y="137" font-size="22" fill="#007868" font-weight="650" text-anchor="middle">B</text>
+<rect x="715" y="103" width="145" height="52" rx="5" fill="#fceadf" stroke="#ac4a20" stroke-width="1.4"/>
+<text x="787" y="137" font-size="22" fill="#ac4a20" font-weight="650" text-anchor="middle">C</text>
+<rect x="875" y="103" width="145" height="52" rx="5" fill="#e8eef3" stroke="none" stroke-width="1.4"/>
+<text x="947" y="137" font-size="22" fill="#4a6374" font-weight="650" text-anchor="middle">D</text>
+<text x="26" y="206" font-size="21" fill="#152f45" font-weight="600" text-anchor="start">8B 对该位置预测</text>
+<rect x="235" y="172" width="145" height="52" rx="5" fill="#e8eef3" stroke="none" stroke-width="1.4"/>
+<text x="307" y="206" font-size="22" fill="#4a6374" font-weight="650" text-anchor="middle">已输出</text>
+<rect x="395" y="172" width="145" height="52" rx="5" fill="#dcf3ea" stroke="#007868" stroke-width="1.4"/>
+<text x="467" y="206" font-size="22" fill="#007868" font-weight="650" text-anchor="middle">A</text>
+<rect x="555" y="172" width="145" height="52" rx="5" fill="#dcf3ea" stroke="#007868" stroke-width="1.4"/>
+<text x="627" y="206" font-size="22" fill="#007868" font-weight="650" text-anchor="middle">B</text>
+<rect x="715" y="172" width="145" height="52" rx="5" fill="#fceadf" stroke="#ac4a20" stroke-width="1.4"/>
+<text x="787" y="206" font-size="22" fill="#ac4a20" font-weight="650" text-anchor="middle">X</text>
+<rect x="875" y="172" width="145" height="52" rx="5" fill="#e8eef3" stroke="none" stroke-width="1.4"/>
+<text x="947" y="206" font-size="22" fill="#4a6374" font-weight="650" text-anchor="middle">忽略</text>
+<text x="26" y="275" font-size="21" fill="#152f45" font-weight="600" text-anchor="start">提交后的 KV</text>
+<rect x="235" y="241" width="145" height="52" rx="5" fill="#dcf3ea" stroke="#007868" stroke-width="1.4"/>
+<text x="307" y="275" font-size="22" fill="#007868" font-weight="650" text-anchor="middle">保留 P</text>
+<rect x="395" y="241" width="145" height="52" rx="5" fill="#dcf3ea" stroke="#007868" stroke-width="1.4"/>
+<text x="467" y="275" font-size="22" fill="#007868" font-weight="650" text-anchor="middle">保留 A</text>
+<rect x="555" y="241" width="145" height="52" rx="5" fill="#dcf3ea" stroke="#007868" stroke-width="1.4"/>
+<text x="627" y="275" font-size="22" fill="#007868" font-weight="650" text-anchor="middle">保留 B</text>
+<rect x="715" y="241" width="145" height="52" rx="5" fill="#e8eef3" stroke="none" stroke-width="1.4"/>
+<text x="787" y="275" font-size="22" fill="#4a6374" font-weight="650" text-anchor="middle">失效</text>
+<rect x="875" y="241" width="145" height="52" rx="5" fill="#e8eef3" stroke="none" stroke-width="1.4"/>
+<text x="947" y="275" font-size="22" fill="#4a6374" font-weight="650" text-anchor="middle">失效</text>
+<text x="26" y="344" font-size="21" fill="#152f45" font-weight="600" text-anchor="start">下一轮输入</text>
+<rect x="235" y="310" width="145" height="52" rx="5" fill="#e8eef3" stroke="none" stroke-width="1.4"/>
+<text x="307" y="344" font-size="22" fill="#4a6374" font-weight="650" text-anchor="middle">已缓存</text>
+<rect x="395" y="310" width="145" height="52" rx="5" fill="#e8eef3" stroke="none" stroke-width="1.4"/>
+<text x="467" y="344" font-size="22" fill="#4a6374" font-weight="650" text-anchor="middle">已缓存</text>
+<rect x="555" y="310" width="145" height="52" rx="5" fill="#e8eef3" stroke="none" stroke-width="1.4"/>
+<text x="627" y="344" font-size="22" fill="#4a6374" font-weight="650" text-anchor="middle">已缓存</text>
+<rect x="715" y="310" width="145" height="52" rx="5" fill="#e4f0fa" stroke="#23629e" stroke-width="1.4"/>
+<text x="787" y="344" font-size="22" fill="#23629e" font-weight="650" text-anchor="middle">X（种子）</text>
+<rect x="875" y="310" width="145" height="52" rx="5" fill="#e4f0fa" stroke="#23629e" stroke-width="1.4"/>
+<text x="947" y="344" font-size="22" fill="#23629e" font-weight="650" text-anchor="middle">新候选</text>
+<path d="M707 63 V370" stroke="#ac4a20" stroke-width="2.1" fill="none" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<text x="26" y="401" font-size="20" fill="#4a6374" font-weight="400" text-anchor="start">8B 的预测已向右对齐一格。B 的输出预测 X，X 尚未经过网络，不能把 C 的 KV 留给 X。</text>
+</g></svg>

@@ -1,0 +1,13 @@
+extends: transformer_2layer_100m_4loss_vllm_native.yaml
+model:
+  # Draft depth and zero-based IDs of frozen blocks in execution order.
+  exit_layer: 18
+  target_prefix_kv: true
+  draft_layer_ids: [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31, 33, 35]
+speculative:
+  num_speculative_tokens: 15
+  eval_batch_size: 4
+training:
+  eval_at_start: false
+  complete_step_zero_baseline: true
+  logit_chunk: 64

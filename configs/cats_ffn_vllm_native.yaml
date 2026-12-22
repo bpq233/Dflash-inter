@@ -1,0 +1,12 @@
+extends: cats_vllm_native.yaml
+adapter:
+  ffn_intermediate_size: 2048
+loss:
+  kd_weight: 1.0
+  ce_weight: 1.0
+  hidden_weight: 0.0
+  acceptance_weight: 0.0
+training:
+  epochs: 10
+  rebase_lr_on_resume: false
+  eval_at_start: false

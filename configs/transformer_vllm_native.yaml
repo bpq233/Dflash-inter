@@ -1,0 +1,19 @@
+extends: transformer_long_context_vllm.yaml
+data:
+  generate_responses:
+    cache_path: data/generated-answers/transformer-qwen3-vllm-native-10ep.sqlite3
+    vllm_batch_size: 32
+    vllm_kv_cache_mib: 4096
+speculative:
+  max_new_tokens: 128
+  quick_samples: 20
+  greedy_reference: vllm
+  evaluate_draft_only: true
+  draft_only_max_new_tokens: 2048
+  target_only_max_new_tokens: 2048
+training:
+  epochs: 20
+  lr_schedule_epochs: 10
+  target_backend: vllm
+  bucket_generated_lengths: true
+  complete_step_zero_baseline: true

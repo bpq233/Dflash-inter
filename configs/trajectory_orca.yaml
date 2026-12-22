@@ -1,0 +1,3 @@
+extends: trajectory_target.yaml
+data:
+  token_cache: data/trajectory-pilot/orca.parquet

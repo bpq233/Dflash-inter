@@ -1,0 +1,3 @@
+extends: position.yaml
+loss:
+  acceptance_weight: 0.2

@@ -1,0 +1,36 @@
+extends: transformer_2layer_100m_4loss_vllm_native.yaml
+model:
+  exit_layer: 15
+  dflash_base: models/zlab_qwen3_8b_dflash_b16
+  target_layer_ids: [1, 4, 7, 10, 14]
+  screening_adapter: checkpoints/transformer-2layer-100m-4loss-qwen3-vllm/step-250060
+data:
+  token_cache: data/train-tokens-2ee10270296e.parquet
+  max_seq_length: 3072
+  generate_responses:
+    cache_path: data/generated-answers/transformer-qwen3-vllm-native-10ep.sqlite3
+training:
+  epochs: 6
+  lr_schedule_epochs: 6
+  learning_rate: 0.0006
+  gradient_clip: 1.0
+  warmup_ratio: 0.04
+  batch_size: 1
+  gradient_accumulation_steps: 4
+  anchor_chunk: 64
+  save_steps: 1000
+  keep_recent_checkpoints: 2
+loss:
+  type: dflash_weighted_cross_entropy
+  kd_weight: 0.0
+  ce_weight: 1.0
+  hidden_weight: 0.0
+  acceptance_weight: 0.0
+  position_decay_gamma: 7.0
+  anchors_per_sequence: 64
+  anchors_per_sample: 64
+speculative:
+  num_speculative_tokens: 15
+  evaluate_draft_only: false
+  target_only_max_new_tokens: null
+  draft_only_max_new_tokens: null

@@ -1,0 +1,20 @@
+extends: transformer_2layer_100m_4loss_vllm_native.yaml
+speculative:
+  num_speculative_tokens: 30
+data:
+  generate_responses:
+    lookahead_steps: 5
+    draft_fraction: 0.30
+    draft_batch_size: 6
+training:
+  warm_start: checkpoints/transformer-2layer-100m-4loss-qwen3-vllm/step-250060
+  epoch_offset: 20
+  epochs: 1
+  learning_rate: 0.00001
+  constant_lr: true
+  logit_chunk: 64
+  rebase_lr_on_resume: false
+  logging_steps: 5
+  eval_at_start: false
+  complete_step_zero_baseline: false
+  keep_recent_checkpoints: 2

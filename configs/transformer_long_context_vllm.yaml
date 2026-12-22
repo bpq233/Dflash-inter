@@ -1,0 +1,11 @@
+extends: transformer_long_context_100m.yaml
+data:
+  generate_responses:
+    backend: vllm
+    cache_path: data/generated-answers/transformer-qwen3-long-vllm-10ep.sqlite3
+    lookahead_steps: 16
+    vllm_batch_size: 16
+    vllm_kv_cache_mib: 4096
+training:
+  eval_at_start: false
+  deferred_full_baseline: true

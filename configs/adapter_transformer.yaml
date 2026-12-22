@@ -1,0 +1,4 @@
+extends: adapter_mlp.yaml
+adapter:
+  type: transformer
+  num_layers: 1

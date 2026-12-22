@@ -1,0 +1,8 @@
+extends: transformer_large.yaml
+data:
+  token_cache: data/trajectory-pilot/target.parquet
+training:
+  epochs: 1
+  learning_rate: 0.00002
+  save_steps: 0
+  keep_recent_checkpoints: 1

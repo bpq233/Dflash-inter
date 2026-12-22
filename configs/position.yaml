@@ -1,0 +1,3 @@
+extends: adapter_mlp.yaml
+loss:
+  position_weight_strategy: exponential
